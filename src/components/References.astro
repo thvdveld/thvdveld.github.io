@@ -1,0 +1,36 @@
+---
+// RFC numbers, and other sources as [link, title, details]
+import { rfc, rfcs } from '../lib/article';
+import { langOf } from '../lib/site';
+
+interface Props {
+  list: any;
+  sections: any;
+}
+
+const { list, sections } = Astro.props;
+const lang = langOf(Astro);
+---
+
+<section class="ruled">
+  <div class="wrap split">
+    <h2 id="references">{sections.find(section => section[0] === 'references')[1]}</h2>
+    <ol class="references">
+      {list.map(item => (
+        <li>
+          {Array.isArray(item) ? (
+            <>
+              <a href={item[0]} lang="en">{item[1]}</a>
+              <span>{item[2]}</span>
+            </>
+          ) : (
+            <>
+              <a href={rfc(item)} lang="en">{rfcs[item][0]}</a>
+              <span>RFC {item}, {rfcs[item][1]}</span>
+            </>
+          )}
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

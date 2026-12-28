@@ -1,0 +1,20 @@
+---
+// The result of a long article in a few sentences, right after the introduction
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  lines: any;
+}
+
+const { lines } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<section class="wrap summary">
+  <h2>{t.inShort}</h2>
+  <ul>
+    {lines.map(line => <li>{line}</li>)}
+  </ul>
+</section>

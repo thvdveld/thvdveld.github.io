@@ -1,0 +1,37 @@
+---
+// Two other articles, as [name, why to read it]
+import Cover from './Cover.astro';
+import { home, langOf } from '../lib/site';
+import { getTopics } from '../lib/topics';
+import texts from '../text';
+
+interface Props {
+  list: any;
+}
+
+const { list } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const topics = getTopics(lang);
+---
+
+<section class="ruled next">
+  <div class="wrap">
+    <div class="blog-head">
+      <h2>{t.readNext}</h2>
+      <a href={home(lang) + '#blog'}>{t.allArticles}</a>
+    </div>
+    <ul class="posts">
+      {list.map(item => {
+        const topic = topics.find(topic => topic[0] === item[0]);
+        return (
+          <li class={topic[6]}>
+            <Cover name={topic[0]} />
+            <h3><a href={`${home(lang)}${topic[0]}/`}>{topic[1]}</a></h3>
+            <p>{item[1]}</p>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</section>

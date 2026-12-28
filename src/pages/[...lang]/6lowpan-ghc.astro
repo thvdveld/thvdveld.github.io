@@ -1,0 +1,350 @@
+---
+// The page about 6LoWPAN-GHC: /6lowpan-ghc/, /nl/6lowpan-ghc/ and /fr/6lowpan-ghc/.
+//
+// The example is figure 10 of RFC 7400. The results are from the paper, doi.org/10.3390/s24010073.
+import Page from '../../layouts/Page.astro';
+import BitGroups from '../../content/6lowpan-ghc/BitGroups.astro';
+import Contents from '../../components/Contents.astro';
+import EnergyChart from '../../components/EnergyChart.astro';
+import GainList from '../../components/GainList.astro';
+import Gauge from '../../content/6lowpan-ghc/Gauge.astro';
+import ReadNext from '../../components/ReadNext.astro';
+import PackDrawing from '../../content/6lowpan-ghc/PackDrawing.astro';
+import References from '../../components/References.astro';
+import Respond from '../../components/Respond.astro';
+import Squeeze from '../../components/Squeeze.astro';
+import StepButtons from '../../components/StepButtons.astro';
+import InShort from '../../components/InShort.astro';
+import Thanks from '../../components/Thanks.astro';
+import WhereAmI from '../../components/WhereAmI.astro';
+import { home, langOf } from '../../lib/site';
+import { getArticle, rfc, getBytes, paper } from '../../lib/article';
+import getData from '../../content/6lowpan-ghc/data';
+import texts from '../../content/6lowpan-ghc/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const article = getArticle(lang);
+const bytes = getBytes(lang);
+const {
+  tricks, split, codeLength, steps, memory, later, prepare, repeat, gains,
+  results, budget, schedules, gain, scheduler, squeezed, lab, exampleNames,
+} = getData(lang);
+
+const path = lang => `${home(lang)}6lowpan-ghc/`;
+const title = t.n6LoWPANGHCInRustGeneric;
+const description = t.howGenericHeaderCompressionRFC;
+const structuredData = article(path, title, description, ['6LoWPAN-GHC', 'RFC 7400', '6LoWPAN', 'RPL', 'Rust']);
+// The sections, as [address, title]. The list of sections and the headings use this.
+const sections = [
+  ['why-something-generic', t.whySomethingGeneric],
+  ['three-tricks', t.threeTricks],
+  ['a-real-packet', t.aRealPacket],
+  ['does-compression-always-save-energy', t.doesCompressionAlwaysSaveEnergy],
+  ['four-packets-two-radios', t.fourPacketsTwoRadios],
+  ['what-does-this-mean-for-a-battery', t.whatDoesThisMeanFor],
+  ['compress-it-yourself', t.nowCompressItYourself],
+  ['try-your-own-bytes', t.tryYourOwnBytes],
+  ['references', t.references],
+];
+const titleOf = id => sections.find(section => section[0] === id)[1];
+---
+
+<Page title={title} description={description} path={path} type="article" data={structuredData}>
+  <main class="article">
+    <section class="hero wrap">
+      <h1>{t.n6LoWPANGHCShorterPacketsOf}</h1>
+      <p class="lead">{t.smallRadiosShouldSendAs}</p>
+      <Contents sections={sections} />
+    </section>
+    <WhereAmI sections={sections} />
+    <InShort lines={[
+      t.theExampleFromRFC7400,
+      t.shorterIsNotAlwaysCheaper,
+      t.withTheFastestCompressorI,
+    ]} />
+    <section class="wrap">
+      <h2 id="why-something-generic">{titleOf('why-something-generic')}</h2>
+      <p>{t.n6LoWPANKnowsEveryFieldOf}</p>
+      <p>{t.GHCDoesNotNeedTo}</p>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="three-tricks">{titleOf('three-tricks')}</h2>
+        <p>{t.eachTrickPutsACode}</p>
+        <ol class="tricks">
+          {tricks.map(trick => (
+            <li class={trick[0]}>
+              <div>
+                <h3>{trick[1]}</h3>
+                <p>{trick[4]}</p>
+              </div>
+              <div class="swap">
+                <div class="bytes">{split(trick[2]).map(value => <i>{value}</i>)}</div>
+                <span class="becomes">{t.bytesSentAs({ split, trick })}</span>
+                <div class="bytes">{split(trick[3]).map((value, n) => <i class={n < codeLength(trick[0]) ? 'code-byte' : ''}>{value}</i>)}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="a-real-packet">{titleOf('a-real-packet')}</h2>
+        <p>
+          {t.thisIsAMessageOf} <a href={home(lang) + 'rpl/'}>RPL</a>{t.theExampleIn} <a href={rfc(7400)}>RFC 7400</a>. {t.theTricksBringItFrom}
+        </p>
+        <PackDrawing />
+        <PackDrawing down />
+        <h3>{t.howTheReceiverUnpacksIt}</h3>
+        <div class="player" data-last="5">
+          <ol class="captions" aria-live="polite">
+            <li data-show="0"><b>{t.beforeTheFirstByte}</b> {t.theReceiverAlreadyKnowsThe}</li>
+            {steps.map((step, i) => (
+              <li data-show={i + 1}>
+                <span class:list={['bytes', step[1]]} aria-hidden="true">{split(step[3]).slice(0, codeLength(step[1])).map(value => <i class="code-byte">{value}</i>)}</span>
+                <b>{`${i + 1}. ${step[2]}`}</b> {step[5]}
+              </li>
+            ))}
+          </ol>
+          <StepButtons />
+          <p class="what">{t.whatArrives}</p>
+          <div class="tape" data-steps={JSON.stringify(steps.map(step => [codeLength(step[1]), split(step[3]).length]))} data-words={t.byteNOf27} data-start={t.start}>
+            <div class="strip bytes">
+              {steps.map((step, i) => split(step[3]).map((value, n) => <i class:list={[step[1], n < codeLength(step[1]) ? 'code-byte' : '']} data-hot={i + 1} data-step={i + 1}>{value}</i>))}
+              <div class="window" aria-hidden="true"><span></span></div>
+            </div>
+          </div>
+          <div class="memory">
+            {memory.map((row, r) => (
+              <>
+                <p class:list={['what', r === 0 || r === 3 ? 'first' : '']}>{row[0]}</p>
+                <div class:list={['bytes', r === 0 || r === 3 ? 'first' : '']}>
+                  {row[1].map(byte => byte[1] ? <i class={byte[3]} data-show={later(byte[1])} data-hot={byte[1]}>{byte[0]}</i> : byte[2] ? <i class:list={['source', byte[3]]} data-hot={byte[2]}>{byte[0]}</i> : <i class="radio">{byte[0]}</i>)}
+                  {r < 2 ? <div class="window late" aria-hidden="true" data-show={r ? 5 : 2} style={r ? '--from:11;--size:5' : '--from:0;--size:16'}></div> : r > 2 && <div class="window writing off" aria-hidden="true"></div>}
+                </div>
+              </>
+            ))}
+          </div>
+        </div>
+        <p class="note">{t.the16BytesFromRFC}</p>
+        <details class="deeper">
+          <summary>{t.forTheCuriousHowB5}</summary>
+          <div>
+            <p>{t.theFirstBitsOfA}</p>
+          </div>
+          <div class="bit-rows">
+            <BitGroups byte="b5" list={prepare} />
+            <BitGroups byte="f4" list={repeat} />
+          </div>
+          <dl class="sums">
+            <div class="blue">
+              <dt>{t.length}</dt>
+              <dd>8 + 6 + 2 = <b>16 {bytes}</b></dd>
+            </div>
+            <div class="orange">
+              <dt>{t.distance}</dt>
+              <dd>40 + 4 + 16 = <b>60 {bytes}</b></dd>
+            </div>
+          </dl>
+        </details>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="does-compression-always-save-energy">{titleOf('does-compression-always-save-energy')}</h2>
+        <p>{t.notAlwaysSendingFewerBytes}</p>
+        <p>{t.aFastRadioHasSent}</p>
+        <dl class="verdicts">
+          <div>
+            <dt>{t.whatThePaperConcluded}</dt>
+            <dd>{t.onAFastRadioGHC}</dd>
+          </div>
+          <div class="now">
+            <dt>{t.withTheFasterSearchI}</dt>
+            <dd>{t.onAFastRadioGHC2}</dd>
+          </div>
+        </dl>
+        <p>{t.thePaperAlreadyExpectedThat}</p>
+        <EnergyChart />
+        <h3>{t.whatTheFasterVersionCosts}</h3>
+        <p>{t.sinceThePaperIRewrote}</p>
+        <GainList gains={gains} />
+        <p><a href={home(lang) + 'faster-ghc/'}>{t.howIMadeTheSearch}</a></p>
+        <details class="deeper">
+          <summary>{t.howICalculatedThis}</summary>
+          <div>
+            <p>{t.theCyclesWereCountedIn}</p>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="four-packets-two-radios">{titleOf('four-packets-two-radios')}</h2>
+        <p>{t.weCompressedTheFourControl}</p>
+        <ul class="legend">
+          <li class="grey"><i></i> {t.paper}</li>
+          <li class="pink guess"><i></i> {t.fastestVersionEstimated}</li>
+        </ul>
+        <table class="figures pairs">
+          <thead>
+            <tr>
+              <th scope="col">{t.packet}</th>
+              <th scope="col">{t.size}</th>
+              <th scope="col">{t.energyAt250KbitS}</th>
+              <th scope="col">{t.energyAt10KbitS}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {results.map(result => (
+              <tr>
+                <th scope="row">{result[0]} <small>{result[1]}</small></th>
+                <td>
+                  <Gauge value={Math.round(100 / result[2]) - 100} colour="green" />
+                </td>
+                <td>
+                  <Gauge value={result[3][0]} colour="grey" />
+                  <Gauge value={result[3][1]} colour="pink guess" />
+                </td>
+                <td>
+                  <Gauge value={result[4][0]} colour="grey" />
+                  <Gauge value={result[4][1]} colour="pink guess" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="note">{t.comparedWithTheSamePackets}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="what-does-this-mean-for-a-battery">{titleOf('what-does-this-mean-for-a-battery')}</h2>
+        <p>{t.supposeANodeRunsOn}</p>
+        <ul class="legend">
+          {budget.map(part => <li class={part[0]}><i></i> {part[1]}</li>)}
+        </ul>
+        <table class="compare battery">
+          <thead>
+            <tr>
+              <th scope="col">{t.schedule}</th>
+              <th scope="col">{t.whereTheEnergyGoes}</th>
+              <th scope="col">{t.withoutGHC}</th>
+              <th scope="col">{t.withGHCPaper}</th>
+              <th scope="col">{t.withGHCFastest}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {schedules.map(row => (
+              <tr>
+                <th scope="row">{row.name} <small>{row.text}</small></th>
+                <td class="shares" data-name={t.whereTheEnergyGoes}>
+                  <div class="share" role="img" aria-label={row.shares.map((share, i) => `${budget[i][1]} ${share < 1 ? '< 1' : Math.round(share)}%`).join(', ')}>{row.shares.map((share, i) => <i class={budget[i][0]} style={`--size:${share.toFixed(2)}`}></i>)}</div>
+                </td>
+                <td data-name={t.withoutGHC}><span>{Math.round(row.life)} {t.days}</span></td>
+                <td data-name={t.withGHCPaper}><span>{gain(row.gains[0])}</span></td>
+                <td data-name={t.withGHCFastest}><span>{gain(row.gains[1])}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>{t.onAFastRadioGHC3}</p>
+        <details class="deeper">
+          <summary>{t.howICalculatedThis}</summary>
+          <div>
+            <p>{t.theCalculationUsesACR2032}</p>
+            <p>
+              {t.theBusyScheduleIsOrchestra} <a href={scheduler}>{t.aPaperOnTSCHSchedules}</a>{t.theQuietOneHasOne} <a href="https://www.rfc-editor.org/rfc/rfc8180">RFC 8180</a>.
+            </p>
+          </div>
+        </details>
+      </div>
+    </section>
+    <Thanks />
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="compress-it-yourself">{titleOf('compress-it-yourself')}</h2>
+        <p>{t.thisIsThePacketOf}</p>
+        <Squeeze groups={squeezed} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="try-your-own-bytes">{titleOf('try-your-own-bytes')}</h2>
+        <p>{t.chooseAnExampleOrType}</p>
+        <noscript>
+          <p>{t.thisToolNeedsJavaScript}</p>
+        </noscript>
+        <div class="lab explained" hidden data-lab={JSON.stringify(lab)}>
+          <div class="inputs">
+            <label>
+              <span>{t.example}</span>
+              <select name="example" autocomplete="off">
+                {exampleNames.map((name, i) => <option value={i}>{name}</option>)}
+                <option value="own">{t.myOwnBytes}</option>
+              </select>
+            </label>
+            <label>
+              <span>{t.writtenAs}</span>
+              <select name="format" autocomplete="off">
+                <option value="hex">{t.hexadecimal}</option>
+                <option value="text">{t.text}</option>
+              </select>
+            </label>
+            <label>
+              <span>{t.addressOfTheSender}</span>
+              <input name="sender" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <label>
+              <span>{t.addressOfTheReceiver}</span>
+              <input name="receiver" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <label class="long">
+              <span>{t.whatComesAfterTheHeaders}</span>
+              <textarea name="data" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+            </label>
+          </div>
+          <p class="told" aria-live="polite"></p>
+          <div class="result">
+            <p class="what">{t.thePacket}</p>
+            <div class="bytes"></div>
+            <p class="what">{t.whatIsSent}</p>
+            <div class="bytes"></div>
+            <ul class="legend">
+              <li class="green"><i></i> {t.copied}</li>
+              <li class="pink"><i></i> {t.repeated}</li>
+              <li class="blue"><i></i> {t.zeros}</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2>{t.readMore}</h2>
+        <p>{t.thePaperHasAllThe}</p>
+        <div class="actions">
+          <a class="button" href={paper}>{t.readThePaper}</a>
+          <a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">{t.seeTheCode}</a>
+        </div>
+      </div>
+    </section>
+    <References list={[[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], [scheduler, 'Traffic Aware Scheduler for Time-Slotted Channel-Hopping-Based IPv6 Wireless Sensor Networks', 'D. Deac, E. Teshome, R. Van Glabbeek, V. Dobrota, A. Braeken, K. Steenhaut. Sensors, 2022'], 7400, 6282, 6550, 8180]} sections={sections} />
+    <Respond path={path} />
+    <ReadNext list={[
+      ['faster-ghc', t.theCompressorFromThePaper],
+      ['rpl', t.thePacketsInThisArticle],
+    ]} />
+  </main>
+  <script>
+    import '../../scripts/sections.js';
+    import '../../scripts/squeeze.js';
+    import '../../scripts/tips.js';
+    import '../../scripts/ghc.js';
+    import '../../scripts/steps.js';
+  </script>
+</Page>

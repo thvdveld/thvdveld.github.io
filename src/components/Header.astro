@@ -1,0 +1,40 @@
+---
+// at is empty on the home page, and the address of the home page elsewhere
+import { getTopicOf } from '../lib/topics';
+import { aboutMe, langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  path: any;
+  at: any;
+}
+
+const { path, at } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const topicOf = getTopicOf(lang);
+---
+
+<header class="wrap">
+  {at ? <a class="home" href={at}>thvdveld.be</a> : <span>thvdveld.be</span>}
+  <nav>
+    {/* On an article, 'true' says that it belongs to the blog */}
+    <a href={at + '#blog'} aria-current={topicOf(path) ? 'true' : undefined}>Blog</a>
+    <a href={aboutMe(lang)} aria-current={path(lang) === aboutMe(lang) ? 'page' : undefined}>{t.aboutMe}</a>
+    <a href={(path(lang) === aboutMe(lang) ? '' : at) + "#contact"}>Contact</a>
+  </nav>
+  <div class="controls">
+    <div class="languages" role="group" aria-label={t.language}>
+      <a href={path('nl')} hreflang="nl" lang="nl" aria-label="NL, Nederlands" aria-current={lang === 'nl' ? 'page' : undefined}>NL</a>
+      <a href={path('en')} hreflang="en" lang="en" aria-label="EN, English" aria-current={lang === 'en' ? 'page' : undefined}>EN</a>
+      <a href={path('fr')} hreflang="fr" lang="fr" aria-label="FR, Français" aria-current={lang === 'fr' ? 'page' : undefined}>FR</a>
+    </div>
+    <button class="theme" type="button" aria-label={t.darkVersion}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle class="sun" cx="12" cy="12" r="4.2" />
+        <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
+        <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z" />
+      </svg>
+    </button>
+  </div>
+</header>

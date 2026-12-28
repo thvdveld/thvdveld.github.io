@@ -1,4 +1,6 @@
 // GHC (RFC 7400) in the browser. It makes the same choices as the Rust version, but simply tries every earlier place.
+import { hideTip } from './tips.js';
+
 const fixedBytes = [0x16, 0xfe, 0xfd, 0x17, 0xfe, 0xfd, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0];
 
 // Returns the codes: { kind: copy, zeros or repeat, from: first byte in data, count, distance, bytes: what is sent }

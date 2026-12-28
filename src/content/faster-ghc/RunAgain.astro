@@ -1,0 +1,9 @@
+---
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<button class="again" type="button" hidden>{t.runAgain}</button>

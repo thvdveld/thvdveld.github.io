@@ -1,0 +1,15 @@
+---
+import { rect } from '../lib/article';
+
+interface Props {
+  down?: any;
+  colour: any;
+  at: any;
+  v: any;
+  thick: any;
+}
+
+const { down, colour, at, v, thick } = Astro.props;
+---
+
+<rect class={colour} rx="3" {...rect(down, at[0], v, at[1] - at[0], thick)} />

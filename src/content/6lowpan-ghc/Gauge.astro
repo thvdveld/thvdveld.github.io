@@ -1,0 +1,15 @@
+---
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  value: any;
+  colour: any;
+}
+
+const { value, colour } = Astro.props;
+const lang = langOf(Astro);
+const { percent } = getData(lang);
+---
+
+<span class="reading"><b>{percent(value)}</b><span class:list={['gauge', colour]} aria-hidden="true"><i style={`--from:${Math.min(value, 0)};--to:${Math.max(value, 0)}`}></i></span></span>

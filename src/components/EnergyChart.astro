@@ -1,0 +1,39 @@
+---
+// The cost and the gain of compressing one packet, on two radios
+import { explain } from '../lib/article';
+import getMeasurements from '../lib/measurements';
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const { energyParts, energy } = getMeasurements(lang);
+---
+
+<div class="energy explained">
+  <ul class="legend">
+    {energyParts.map(part => <li class={part[0]}><i></i> {part[1]}</li>)}
+    <li class="pink guess"><i></i> {t.estimated}</li>
+  </ul>
+  <div class="radios">
+    {energy.map((radio, r) => (
+      <div>
+        <h3>{radio.name} <span>({radio.how})</span></h3>
+        <p>{radio.result}</p>
+        {radio.bars.map((bar, b) => (
+          <div class:list={['bar', b === 2 ? 'guess' : '']}>
+            <span>{[t.withoutGHC, t.withGHCPaper, t.withGHCFastest][b]}</span>
+            <div class="parts">
+              {bar.map((size, n) => {
+                const was = radio.bars[0][n];
+                return <i class={energyParts[n][0]} style={`--size:${size.toFixed(1)}`} {...explain('energy-' + r + n, `${energyParts[n][1]}`, t.ofEvery100PartsOf({ size }) + (b ? t.withoutGHC2({ was }) : ''), true)}></i>;
+              })}
+              <b>{Math.round(bar[0] + bar[1])}</b>
+            </div>
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+  <p class="note">{t.oneDIOAPacketOf}</p>
+</div>

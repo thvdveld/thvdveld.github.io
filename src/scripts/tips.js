@@ -1,5 +1,7 @@
 // Explanations in the drawings: point at a part, tap it, or reach it with the Tab key.
 // Parts with a data-part in common light up together, so that both versions can be compared.
+import { withValues } from './script.js';
+
 const tip = document.createElement('div');
 tip.className = 'tip';
 tip.hidden = true;
@@ -8,7 +10,7 @@ const tipText = tip.appendChild(document.createElement('span'));
 document.body.append(tip);
 let current = null;
 
-function hideTip() {
+export function hideTip() {
   if (!current) return;
   const drawing = current.closest('.explained');
   drawing.classList.remove('active');

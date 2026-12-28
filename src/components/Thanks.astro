@@ -1,0 +1,22 @@
+---
+// Roles as printed in the paper about GHC
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<section class="ruled">
+  <div class="wrap split">
+    <div>
+      <h2>{t.withThanksTo}</h2>
+      <p>{t.iDidThisWorkDuring}</p>
+    </div>
+    <ul class="people">
+      <li><b>Diana Deac</b><span>{t.builtTheGHCSoftwareAnd}</span></li>
+      <li><b>Kris Steenhaut {t.and} An Braeken</b><span>{t.supervisedTheResearchAndSecured}</span></li>
+      <li><b>Roald Van Glabbeek {t.and} Ruben De Smet</b><span>{t.workedOnTheAnalysisAnd}</span></li>
+    </ul>
+  </div>
+</section>

@@ -1,6 +1,8 @@
 // Compress a packet: pointing at a part explains it, a click compresses it, and a second click brings it back.
 // The Tab and Enter keys do the same.
 // Without this script, the packet and its short version are both complete.
+import { calm, withValues } from './script.js';
+
 for (const box of document.querySelectorAll('.squeeze')) {
   const words = JSON.parse(box.dataset.words);
   const parts = [...box.querySelectorAll('[data-group]')];

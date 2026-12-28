@@ -1,0 +1,102 @@
+---
+// The blog, on the home page. One template, three pages: / (English), /nl/ and /fr/.
+import Page from '../../layouts/Page.astro';
+import Contact from '../../components/Contact.astro';
+import Cover from '../../components/Cover.astro';
+import { getTopics } from '../../lib/topics';
+import { site, home, me, aboutMe, langOf } from '../../lib/site';
+import { getPerson } from '../../lib/person';
+import texts from '../../content/home/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const topics = getTopics(lang);
+const person = getPerson(lang);
+
+const title = t.thibautVanderveldenBlogAboutNetwork;
+const description = t.how6LoWPANHeaderCompressionAnd;
+// The newest article is shown large, before the others
+const newest = 'schc';
+const posts = topics.filter(topic => topic[0] === newest).concat(topics.filter(topic => topic[0] !== newest));
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Blog',
+      '@id': `${site}${home(lang)}#blog`,
+      url: `${site}${home(lang)}`,
+      name: title,
+      description,
+      inLanguage: lang,
+      author: me,
+      blogPost: posts.map(topic => ({ '@id': `${site}${home(lang)}${topic[0]}/#article` })),
+    },
+    person,
+  ],
+};
+---
+
+<Page title={title} description={description} path={home} type="website" data={structuredData}>
+  <Fragment slot="head">
+    {lang === 'en' && (
+      <>
+        {/* Send a new visitor to their own language, but never someone who just picked English on this site */}
+        <script is:inline>
+          {
+            let saved = null;
+            try { saved = localStorage.getItem('lang'); } catch {}
+            const lang = ['nl', 'en', 'fr'].find(l => l === saved) || (navigator.language || '').slice(0, 2);
+            const fromHere = document.referrer.startsWith(location.origin + '/');
+            if (!fromHere && (lang === 'nl' || lang === 'fr')) {
+              // The next page would only see this one as the referrer
+              try { sessionStorage.setItem('referrer', document.referrer); } catch {}
+              location.replace(`/${lang}/${location.search}${location.hash}`);
+            }
+          }
+        </script>
+      </>
+    )}
+    {/* These parts moved to the page about me; old links still arrive there */}
+    <script is:inline>
+      if (/^#(work|publications|education|skills)$/.test(location.hash)) {
+        const fromHere = document.referrer.startsWith(location.origin + '/');
+        try { if (!fromHere) sessionStorage.setItem('referrer', document.referrer); } catch {}
+        location.replace(`${location.pathname}about/${location.search}${location.hash}`);
+      }
+
+    </script>
+  </Fragment>
+  <main>
+    <div class="hero wrap">
+      <h1>{t.hiImThibautVandervelden}</h1>
+      <p class="lead">{t.iAmAnEmbeddedSoftware}</p>
+      <div class="actions">
+        <a href={aboutMe(lang)}>{t.moreAboutMe}</a>
+        <a href={`/assets/cv-thibaut-vandervelden-${lang}.pdf`} data-goatcounter-click={`cv-${lang}`}>{t.openMyCV}</a>
+      </div>
+    </div>
+    <section id="blog">
+      <div class="wrap">
+        <div class="blog-head">
+          <h2>Blog</h2>
+          <a href={home(lang) + 'feed.xml'}>RSS</a>
+        </div>
+        <ul class="posts">
+          {posts.map(topic => (
+            <li class:list={[topic[6], topic[0] === newest && 'newest']}>
+              <Cover name={topic[0]} />
+              <h3><a href={`${home(lang)}${topic[0]}/`} set:html={topic[1].replace('6LoWPAN-GHC', '<span class="whole">6LoWPAN-GHC</span>')} /></h3>
+              <p>{topic[5]}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+    <Contact />
+  </main>
+  <script>
+    import '../../scripts/motion.js';
+  </script>
+</Page>

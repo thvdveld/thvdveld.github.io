@@ -1,0 +1,25 @@
+---
+// What an idea brought: the cycles for the DIO, before and after
+import { initialCycles } from '../../lib/measurements';
+import getData from './data';
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+interface Props {
+  before: any;
+  after: any;
+}
+
+const { before, after } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const { count } = getData(lang);
+---
+
+<div class="score">
+  <p>{t.cyclesForThisPacket}<b>{count(before)} → {count(after)}</b></p>
+  <div class="meter" aria-hidden="true">
+    <i class="was" style={`--size:${(before / initialCycles * 100).toFixed(1)}`}></i>
+    <i style={`--size:${(after / initialCycles * 100).toFixed(1)}`}></i>
+  </div>
+</div>

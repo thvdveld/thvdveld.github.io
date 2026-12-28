@@ -1,0 +1,43 @@
+---
+// Every packet as a dot: how much of it is left after compression, and how much faster that went
+import { round, explain } from '../../lib/article';
+import getData from './data';
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+interface Props {
+  down?: any;
+}
+
+const { down } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const { packets, count, factor, named } = getData(lang);
+
+const w = down ? 340 : 1200, h = down ? 400 : 460, left = down ? 34 : 50, bottom = h - (down ? 58 : 62), top = 40;
+const x = share => left + (share - .3) / .9 * (w - left - 12), y = times => bottom - times / 35 * (bottom - top);
+---
+
+<svg class:list={['drawing', 'explained', 'packets', down ? 'down' : 'across']} viewBox={`0 0 ${w} ${h}`} role="group" aria-label={t.speedupOf39Packets}>
+  <text class="title" x="0" y="18">{t.timesFasterThanInThe}</text>
+  {[0, 10, 20, 30].map(times => (
+    <>
+      <line class:list={['grid', times ? '' : 'base']} x1={left} x2={w} y1={y(times)} y2={y(times)} />
+      <text class="axis" x={left - 8} y={y(times) + 6} text-anchor="end">{times ? times + '×' : 0}</text>
+    </>
+  ))}
+  {[.4, .6, .8, 1].map(share => <text class="axis" x={x(share)} y={bottom + 24} text-anchor="middle">{Math.round(share * 100)}%</text>)}
+  <text class="axis" x={w} y={bottom + 50} text-anchor="end">{t.sizeAfterCompression}</text>
+  {packets.map(p => {
+    const at = [round(x(p[2] / p[1])), round(y(p[3] / p[4]))], r = down ? 5 : 7;
+    const story = t.bytesBecomeFromToCycles({ p, count });
+    const spot = (named[p[0]] || [])[down ? 1 : 0];
+    return (
+      <g {...explain(p[0], `${p[0]}: ${factor(p[3], p[4])}`, story, !down)}>
+        <circle class="target" cx={at[0]} cy={at[1]} r={down ? 11 : 14} />
+        <circle class:list={['dot', p[0] === 'RPL DIO' ? 'chosen' : '']} cx={at[0]} cy={at[1]} r={r} />
+        {spot ? <text x={at[0] + spot[0]} y={at[1] + spot[1]} text-anchor={spot[2]}>{p[1] === 8 ? `${p[0]}, 8 ${t.b}` : p[0]}</text> : null}
+      </g>
+    );
+  })}
+</svg>

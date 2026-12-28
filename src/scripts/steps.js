@@ -1,3 +1,6 @@
+import { calm } from './script.js';
+import { hideTip } from './tips.js';
+
 // ---------------------------
 // The window of the decoder: it slides to the next code, and then opens over the data of that code
 // ---------------------------

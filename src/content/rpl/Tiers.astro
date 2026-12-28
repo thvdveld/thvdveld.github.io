@@ -1,0 +1,14 @@
+---
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+const lang = langOf(Astro);
+const { rows, from } = getData(lang);
+---
+
+{rows.map((label, d) => (
+  <>
+    <rect class="tier" data-show={from(Math.max(d, 1))} x="-100" y={100 * d + 14} width="740" height="68" rx="10" />
+    <text class="rank" data-show={from(Math.max(d, 1))} x="-84" y={100 * d + 57}>{label}</text>
+  </>
+))}

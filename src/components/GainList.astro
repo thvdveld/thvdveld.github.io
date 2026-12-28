@@ -1,0 +1,27 @@
+---
+// One version against another: [what, before, after, difference]
+
+interface Props {
+  gains: any;
+}
+
+const { gains } = Astro.props;
+---
+
+<dl class="gains">
+  {gains.map(gain => (
+    <div>
+      <dt>{gain[0]}</dt>
+      <dd>
+        {gain[1] ? (
+          <>
+            <span class="before">{gain[1]} →</span>
+            {' '}
+          </>
+        ) : null}
+        <b>{gain[2]}</b>
+        <span class="difference">{gain[3]}</span>
+      </dd>
+    </div>
+  ))}
+</dl>

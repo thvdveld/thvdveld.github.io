@@ -1,4 +1,5 @@
-// Only for the page about me. Uses calm from script.js.
+// Only for the page about me.
+import { calm } from './script.js';
 
 // ---------------------------
 // Publications timeline: arrows, arrow keys, mouse dragging and native scrolling

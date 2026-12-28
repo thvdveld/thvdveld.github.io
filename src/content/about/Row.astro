@@ -1,0 +1,23 @@
+---
+// One row of the work list; the block is what opens
+import Chevron from './Chevron.astro';
+
+interface Props {
+  colour: any;
+  kind: any;
+  name: any;
+  status: any;
+}
+
+const { colour, kind, name, status } = Astro.props;
+---
+
+<details class={colour} name="work">
+  <summary>
+    <span class="kind">{kind}</span>
+    <span class="name">{name}</span>
+    <span class="status">{status}</span>
+    <Chevron />
+  </summary>
+  <div class="details"><slot /></div>
+</details>

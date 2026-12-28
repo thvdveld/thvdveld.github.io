@@ -1,0 +1,44 @@
+---
+// A packet that you compress with clicks; squeeze.js moves the bytes. Each group is { colour, pieces, fields },
+// and its short version appears when all its fields { colour, bytes, title, text } are done.
+// A piece of the short version is { bytes, title, text, of }: of holds the numbers of the fields it stands for, or all of them.
+import { getBytes } from '../lib/article';
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  groups: any;
+}
+
+const { groups } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const bytes = getBytes(lang);
+
+const from = groups.reduce((sum, group) => sum + group.fields.reduce((n, item) => n + item.bytes.length, 0), 0);
+const to = groups.reduce((sum, group) => sum + group.pieces.reduce((n, piece) => n + piece.bytes.length, 0), 0);
+const words = {
+  start: t.pointAtAPartTo,
+  done: t.bytesBecamePointAtThe({ from, to }),
+  empty: [t.notThereYet, t.thisComesWhenTheMarked],
+};
+---
+
+<div class="squeeze" data-words={JSON.stringify(words)}>
+  <div>
+    <p class="what">{t.thePacket}</p>
+    <div class="bytes from">
+      {groups.map((group, g) => group.fields.map(item => <span class={item.colour} data-group={g} data-title={item.title} data-text={item.text} aria-label={item.title}>{item.bytes.map(byte => <i>{byte}</i>)}</span>))}
+    </div>
+    <p class="what">{t.whatIsSent}</p>
+    <div class="bytes to">{groups.map((group, g) => <span class={group.colour} data-out={g}>{group.pieces.map(piece => <span data-piece={(piece.of || group.fields.map((item, i) => i)).join(' ')} data-title={piece.title} data-text={piece.text}>{piece.bytes.map(byte => <i>{byte}</i>)}</span>)}</span>)}</div>
+  </div>
+  <div class="result">
+    <p class="total"><b>{to}</b> {bytes}</p>
+    <p class="told" aria-live="polite">{t.bytesBecome({ from, to })}</p>
+    <div class="controls-row" hidden>
+      <button type="button">{t.compressAll}</button>
+      <button type="button">{t.startOver}</button>
+    </div>
+  </div>
+</div>

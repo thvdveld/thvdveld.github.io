@@ -1,0 +1,11 @@
+---
+interface Props {
+  sections: any;
+}
+
+const { sections } = Astro.props;
+---
+
+<ol>
+  {sections.map(section => <li><a href={`#${section[0]}`}>{section[1]}</a></li>)}
+</ol>

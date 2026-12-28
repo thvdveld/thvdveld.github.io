@@ -1,0 +1,30 @@
+---
+// The bar that stays in view: which section this is, and how far the article is read. sections.js keeps it up to date.
+// Without a script it is a plain list on a phone, and absent on a wide screen.
+import SectionList from './SectionList.astro';
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  sections: any;
+}
+
+const { sections } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<div class="where">
+  <details>
+    <summary>
+      <span class="count" aria-hidden="true"></span>
+      <span class="now">{t.inThisArticle}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 9l7 7 7-7" />
+      </svg>
+    </summary>
+    <SectionList sections={sections} />
+  </details>
+  <p class="left" data-words={t.nMinLeft}></p>
+  <i class="read" aria-hidden="true"></i>
+</div>

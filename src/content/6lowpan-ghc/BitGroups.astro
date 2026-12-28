@@ -1,0 +1,24 @@
+---
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  byte: any;
+  list: any;
+}
+
+const { byte, list } = Astro.props;
+const lang = langOf(Astro);
+const { repeat } = getData(lang);
+---
+
+<div class="bits">
+  <p class="value">{byte}</p>
+  {list.map(item => (
+    <div class:list={['bit-group', item[0].length < 3 && item[1] !== repeat[0][1] ? 'blue' : list.indexOf(item) === 2 ? 'orange' : list.indexOf(item) === 1 ? 'blue' : 'pink']}>
+      <div class="tiles">{item[0].split('').map(bit => <i>{bit}</i>)}</div>
+      <b>{item[1]}</b>
+      <span>{item[2]}</span>
+    </div>
+  ))}
+</div>

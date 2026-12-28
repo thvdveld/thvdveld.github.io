@@ -1,0 +1,70 @@
+---
+import Segment from '../../components/Segment.astro';
+import { place, explain, band, round } from '../../lib/article';
+import getData from './data';
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+interface Props {
+  down?: any;
+}
+
+const { down } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const { frame, about, names } = getData(lang);
+
+const scale = down ? 4.7 : 1200 / 127, start = down ? 30 : 0;
+const v = down ? [0, 108, 206, 314] : [36, 108, 214, 286], thick = down ? 108 : 72;
+const a = place(frame.map(part => part[2]), scale, start), b = place(frame.map(part => part[3]), scale, start);
+---
+
+<svg class:list={['drawing', 'explained', down ? 'down' : 'across']} viewBox={down ? '0 0 335 630' : '0 0 1200 322'} role="group" aria-label={t.withoutCompression23BytesFor}>
+  {frame.map((part, i) => (
+    <g {...explain(part[0], about[part[0]][0], about[part[0]][1], true)}>
+      <path class:list={['band', part[1]]} d={band(down, a[i], b[i], v[1], v[2])} />
+      {[a, b].map((bar, row) => {
+        const size = part[2 + row], at = bar[i], middle = (at[0] + at[1]) / 2, room = at[1] - at[0], across = row ? v[2] : v[0];
+        return (
+          <>
+            <Segment down={down} colour={part[1]} at={at} v={across} thick={thick} />
+            {down ? (
+              room > 44 ? (
+                <text class={'on-' + part[1]} x={across + 54} y={round(middle - 4)} text-anchor="middle">
+                  <tspan class="count">{size}</tspan>
+                  <tspan x={across + 54} dy="1.25em">{names[part[0]]}</tspan>
+                </text>
+              ) : room > 24 ? (
+                <text class={'on-' + part[1]} x={across + 54} y={round(middle + 5)} text-anchor="middle">
+                  <tspan class="count">{size}</tspan> {names[part[0]]}
+                </text>
+              ) : row ? <text x="319" y={round(middle + 5)}>{size}</text> : null
+            ) : (
+              <text class={'on-' + part[1]} x={round(middle)} y={across + 43} text-anchor="middle">
+                <tspan class="count">{size}</tspan>
+                {room > 60 && (
+                  <>
+                    {' '}
+                    {names[part[0]]}
+                  </>
+                )}
+              </text>
+            )}
+          </>
+        );
+      })}
+    </g>
+  ))}
+  {down ? (
+    <>
+      <text class="title" x="0" y="18">{t.without}</text>
+      <text class="title" x="206" y="18">{t.with}</text>
+    </>
+  ) : (
+    <>
+      <text class="title" x="0" y="22">{t.withoutCompression}</text>
+      <text x="1198" y="22" text-anchor="end">{t.n127Bytes}</text>
+      <text class="title" x="0" y="314">{t.with6LoWPAN}</text>
+    </>
+  )}
+</svg>

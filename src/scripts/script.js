@@ -1,5 +1,5 @@
 const root = document.documentElement;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 
 // ---------------------------
@@ -44,7 +44,7 @@ setTheme(root.dataset.theme);
 // ---------------------------
 // Put the values from a packet in the font of the bytes: fe80::1, 9c 40, f0, 40001. Used by the explanations.
 // ---------------------------
-function withValues(text) {
+export function withValues(text) {
   // Not 'de': that is a word in Dutch and French
   const values = /(fe80::[\da-f]*(?:\/\d+)?|0x[\da-f]+|\b(?:[\da-f]{2}:)+[\da-f]{2}\b|\b(?:(?!de)[\da-f]{2} )+(?!de)[\da-f]{2}\b|\b(?:0[\da-f]|[1-9][abcdf]|[a-f]\d)\b|\b4\d{4}\b)/g;
   const parts = document.createDocumentFragment();

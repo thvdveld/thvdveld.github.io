@@ -1,0 +1,42 @@
+---
+// The pictures that show when somebody shares an article, below each other. tools/social.sh cuts them apart.
+// Only made when SOCIAL is set, so it is never on the site; see astro.config.mjs.
+import Cover from '../components/Cover.astro';
+import { getTopics } from '../lib/topics';
+import { langOf } from '../lib/site';
+import '../styles/site.css';
+
+export { getStaticPaths } from '../lib/site';
+
+const lang = langOf(Astro);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Social</title>
+  </head>
+  <body>
+    {/* Here and not in the head, so that it comes after site.css */}
+    <style is:inline>
+      body { background: none }
+      .card { position: relative; display: grid; grid-template-columns: 1fr 500px; gap: 60px; align-items: center; width: 1200px; height: 630px; padding: 0 80px; background: var(--c); color: var(--on) }
+      .card h1 { max-width: none; font-size: 82px; line-height: 1; animation: none }
+      .card p { position: absolute; left: 80px; top: 60px; font-size: 34px; font-weight: 700 }
+      .card p + p { top: auto; bottom: 60px; font-weight: 400 }
+      .posts { display: block }
+      .posts svg { margin: 0; padding: 0 }
+    </style>
+    {getTopics(lang).map(topic => (
+      <div class="posts">
+        <div class:list={['card', topic[6]]}>
+          <p>thvdveld.be</p>
+          <p>Thibaut Vandervelden</p>
+          <h1 set:html={topic[1].replace(/6LoWPAN-GHC|IEEE 802.15.4/, '<span class="whole">$&</span>')} />
+          <Cover name={topic[0]} />
+        </div>
+      </div>
+    ))}
+  </body>
+</html>

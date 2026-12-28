@@ -1,4 +1,5 @@
-// For the home page and the page about me. Uses calm from script.js.
+// For the home page and the page about me.
+import { calm } from './script.js';
 
 // ---------------------------
 // Motion: parts below the screen start hidden (.before) and arrive once (.arrived)

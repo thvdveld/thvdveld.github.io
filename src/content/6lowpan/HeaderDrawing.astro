@@ -1,0 +1,51 @@
+---
+import Segment from '../../components/Segment.astro';
+import { place, explain, band, round } from '../../lib/article';
+import getData from './data';
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+interface Props {
+  down?: any;
+}
+
+const { down } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const { fields } = getData(lang);
+
+const slots = fields.map(field => down ? field.tall : field.slot);
+const total = slots.reduce((x, y) => x + y);
+const v = down ? [0, 40, 82] : [36, 84, 176];
+const cell = down ? 17 : 42;
+const a = place(fields.map(field => field.size), (total + 2) / 40, 0);
+let next = 0;
+const starts = slots.map(size => { const from = next; next += size; return from; });
+const ends = fields.map((field, i) => down
+  ? (field.bits ? [starts[i] + slots[i] / 2 - 15, starts[i] + slots[i] / 2 + 15] : [starts[i] + slots[i] / 2, starts[i] + slots[i] / 2])
+  : [starts[i], starts[i] + field.bits.length * cell - (field.bits ? 2 : 0)]);
+---
+
+<svg class:list={['drawing', down ? 'down' : 'across']} viewBox={down ? `0 0 150 ${total}` : `0 0 ${total} 226`} role="group" aria-label={t.theFieldsOfTheIPv6}>
+  {fields.map((field, i) => (
+    <g {...explain('field-' + i, `${field.name}, ${field.length}`, field.more, true)}>
+      <path class="band pink" d={band(down, a[i], ends[i], v[1], v[2])} />
+      <Segment down={down} colour="pink" at={a[i]} v={v[0]} thick={down ? 40 : 48} />
+      {field.bits.split('').map((bit, n) => {
+        const x = down ? 82 + n * cell : ends[i][0] + n * cell, y = down ? ends[i][0] : v[2];
+        return (
+          <>
+            <rect class="pink" x={round(x)} y={round(y)} width={cell - 2} height={down ? 30 : 50} rx="3" />
+            <text class="bit" x={round(x + cell / 2 - 1)} y={round(y) + (down ? 21 : 34)} text-anchor="middle">{bit}</text>
+          </>
+        );
+      })}
+      {i > 4 && !down ? (
+        <text class="on-pink" x={round((a[i][0] + a[i][1]) / 2)} y="67" text-anchor="middle">
+          {field.name} <tspan class="count">16</tspan>
+        </text>
+      ) : null}
+    </g>
+  ))}
+  {!(down) && <text class="title" x="0" y="22">{t.IPv6Header40Bytes}</text>}
+</svg>

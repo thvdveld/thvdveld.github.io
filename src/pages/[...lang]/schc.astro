@@ -1,0 +1,318 @@
+---
+// The page about SCHC over IEEE 802.15.4: /schc/, /nl/schc/ and /fr/schc/.
+//
+// The message is the one on the page about 6LoWPAN, where smoltcp made the 6LoWPAN frame. The SCHC frames are calculated
+// from RFC 8724 and draft-ietf-6lo-schc-15dot4-15 (November 2026), with rules made up for this page:
+// RuleIDs of 8 bits, one SCHC instance (so no control header), one hop, the sender as Dev and the receiver as App.
+// Check the draft again when it becomes an RFC: the dispatch value 0x44 is not confirmed yet.
+import Page from '../../layouts/Page.astro';
+import Contents from '../../components/Contents.astro';
+import ReadNext from '../../components/ReadNext.astro';
+import References from '../../components/References.astro';
+import Respond from '../../components/Respond.astro';
+import Squeeze from '../../components/Squeeze.astro';
+import InShort from '../../components/InShort.astro';
+import WhereAmI from '../../components/WhereAmI.astro';
+import { home, langOf } from '../../lib/site';
+import { getArticle, getBytes, explain } from '../../lib/article';
+import getData from '../../content/schc/data';
+import texts from '../../content/schc/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const article = getArticle(lang);
+const bytes = getBytes(lang);
+const {
+  message, count, headers, lineOf, split, places, mono, recipes, kinds, ports,
+  inRule, content, ways, management, replacing, states, squeezed, draft,
+} = getData(lang);
+
+const path = lang => `${home(lang)}schc/`;
+const title = t.SCHCOverIEEE80215;
+const description = t.howSCHCRFC8724Replaces;
+const structuredData = article(path, title, description, ['SCHC', 'RFC 8724', '6LoWPAN', 'IPv6', 'IEEE 802.15.4']);
+// The sections, as [address, title]. The list of sections and the headings use this.
+const sections = [
+  ['the-same-message-now-with-schc', t.theSameMessageNowWith],
+  ['what-is-in-a-rule', t.whatIsInARule],
+  ['all-checks-and-actions', t.allChecksAndActions],
+  ['when-a-packet-does-not-match', t.whenAPacketDoesNot],
+  ['with-a-router-in-between', t.withARouterInBetween],
+  ['no-checksum-to-catch-a-wrong-rule', t.noChecksumToCatchA],
+  ['how-do-the-rules-reach-the-devices', t.howDoTheRulesReach],
+  ['compress-it-yourself', t.nowCompressItYourself],
+  ['6lowpan-or-schc', t.n6LoWPANOrSCHC],
+  ['references', t.references],
+];
+const titleOf = id => sections.find(section => section[0] === id)[1];
+---
+
+<Page title={title} description={description} path={path} type="article" data={structuredData}>
+  <main class="article">
+    <div class="hero wrap">
+      <h1 set:html={t.SCHCReplace48BytesOf} />
+      <p class="lead" set:html={t.n6LoWPANTurns48BytesOf} />
+      <Contents sections={sections} />
+    </div>
+    <WhereAmI sections={sections} />
+    <InShort lines={[
+      t.forTheSameMessage6LoWPAN,
+      t.thatOnlyWorksIfBoth,
+      t.howTheRulesReachThe,
+    ]} />
+    <section class="wrap">
+      <h2 id="the-same-message-now-with-schc">{titleOf('the-same-message-now-with-schc')}</h2>
+      <p>{t.thisIsTheMessageFrom} <a href={home(lang) + '6lowpan/'}>{t.theArticleAbout6LoWPAN}</a>{t.aSensorSendsItsNeighbour}</p>
+      <div class="message explained">
+        <div class="sides" aria-hidden="true"><span></span><b>{t.with6LoWPAN45Bytes}</b><b>{t.withSCHC38Bytes}</b></div>
+        {message.map(group => (
+          <div class:list={['group', group.colour]}>
+            <p>
+              <b>{group.name}</b> <span>{count(group, 'before') === count(group, 'after') ? count(group, 'before') + ' ' + bytes : t.toBytes({ count, group })}</span>
+            </p>
+            {['before', 'after'].map(side => (
+              <div class="bytes">
+                {group.fields.map(item => item[side].length ? <span class="field" {...explain(item.key, item.title, item.text, side === 'before' || !item.before.length)}>{item[side].map((byte, n) => <i>{byte}{group.text ? <b>{group.text[n]}</b> : null}</i>)}</span> : null)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p class="note">{t.the6LoWPANFrameComesFrom}</p>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="what-is-in-a-rule">{titleOf('what-is-in-a-rule')}</h2>
+        <p>{t.n6LoWPANHasFixedShortcutsFor}</p>
+        <p>{t.aRuleHasOneLine}</p>
+        <h3>{t.rule1SendsOnlyIts}</h3>
+        <p>{t.thisRuleFitsTheMessage}</p>
+        <div class="rule-lines explained">
+          <div class="packet">
+            {headers.map(header => (
+              <>
+                <p><b>{header[0]}</b>{' ' + header[1] + ' ' + bytes}</p>
+                <div class="bytes">
+                  {header[2].map(part => {
+                    const line = lineOf(part[0]);
+                    return <span class={part[1]} {...explain(part[0], line[1], line[4], true)}>{split(part[2]).map(byte => <i>{byte}</i>)}</span>;
+                  })}
+                </div>
+              </>
+            ))}
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t.field}</th>
+                <th scope="col">{t.value}</th>
+                <th scope="col">{t.check}</th>
+              </tr>
+            </thead>
+            {places.map(place => (
+              <tbody class={place.colour}>
+                <tr>
+                  <th scope="rowgroup" colspan="3">
+                    <b><i></i> {place.size} {bytes} {place.name}</b>
+                    {place.actions.map(action => (
+                      <>
+                        {' '}
+                        <code class="byte">{action}</code>
+                      </>
+                    ))}
+                    <span>{place.how}</span>
+                  </th>
+                </tr>
+                {place.lines.map(line => (
+                  <tr {...explain(line[0], line[1], line[4])}>
+                    <th scope="row">{line[1]}</th>
+                    <td set:html={mono(line[2]) || t.none} />
+                    <td><code class="byte">{line[3]}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+        <p class="note">{t.theGreyBoxesHoldThe}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="all-checks-and-actions">{titleOf('all-checks-and-actions')}</h2>
+        <p>{t.inRule1EveryField}</p>
+        <p>{t.theseAreAllFourChecks}</p>
+        <table class="recipes">
+          <thead>
+            <tr>
+              <th scope="col">{t.theField}</th>
+              <th scope="col">{t.senderChecks}</th>
+              <th scope="col">{t.onTheAir}</th>
+              <th scope="col">{t.receiver}</th>
+            </tr>
+          </thead>
+          {recipes.map(group => (
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">{group[0]}</th>
+              </tr>
+              {group[1].map(line => (
+                <tr>
+                  <th scope="row"><b>{line[0]}</b><span set:html={mono(line[1])} /></th>
+                  <td data-name={t.senderChecks}><code class="byte">{line[2]}</code><span set:html={mono(line[3])} /></td>
+                  <td data-name={t.onTheAir}>
+                    <span class="bits-sent" aria-hidden="true">
+                      {Array.from({ length: 16 }, (_, n) => <i class={n >= 16 - line[4] ? 'orange' : ''}></i>)}
+                    </span>
+                    <span>{t.ofBits({ line })}</span>
+                  </td>
+                  <td data-name={t.receiver}>
+                    {line[6].map(action => (
+                      <>
+                        <code class="byte">{action}</code>
+                        {' '}
+                      </>
+                    ))}
+                    <span>{line[7]}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+        <p class="note">{t.MSBAreTheFirstMost}</p>
+        <h3>{t.threeKindsOfRules}</h3>
+        <div class="kinds">
+          {kinds.map(kind => (
+            <div>
+              <b>{kind[0]}</b>
+              <p>{kind[1]}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="when-a-packet-does-not-match">{titleOf('when-a-packet-does-not-match')}</h2>
+        <p>{t.hereTheSameMessageGoes}</p>
+        <div class="fields">
+          {ports.map(port => (
+            <div class="field-row">
+              <b>{t.toPort} <Fragment set:html={mono(String(port[0]))} /></b>
+              <div class="bytes">
+                {port[1].map(part => split(part[1]).map(byte => <i class={part[0]}>{byte}</i>))}
+              </div>
+              <p set:html={mono(port[2])} />
+            </div>
+          ))}
+        </div>
+        <ul class="legend">
+          <li class="blue"><i></i> {t.SCHCDispatch}</li>
+          <li class="pink"><i></i> RuleID</li>
+          <li class="orange"><i></i> {t.residue}</li>
+          <li class="green"><i></i> {t.uncompressedHeaders}</li>
+        </ul>
+        <p class="note">{t.aSingleValueThatNo}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="with-a-router-in-between">{titleOf('with-a-router-in-between')}</h2>
+        <p>{t.betweenTwoNeighboursTheFrame}</p>
+        <div class="relay" role="img" aria-label={t.aSendsAPacketWith}>
+          <b class="device">A</b>
+          <span class="wire"><span class="worded"><span class="number">{inRule[0]}</span><span class="content">{content[0]}</span></span></span>
+          <b class="device wide">{t.router}</b>
+          <span class="wire"><b>?</b></span>
+          <b class="device">C</b>
+        </div>
+        <p>{t.theAddressOfCIs}</p>
+        <div class="ways">
+          {ways.map(way => (
+            <div>
+              <h3>{way.title}</h3>
+              {way.packets.map(item => (
+                <>
+                  {item[0] ? <p class="leg">{item[0]}</p> : null}
+                  <div class="worded">{item[1].map(part => <span class={part[1]}>{part[0]}</span>)}</div>
+                </>
+              ))}
+              <p>{way.text}</p>
+              <p class="fact"><b>{t.extraBytes}</b> {way.bytes}</p>
+              <p class="fact"><b>{t.suits}</b> {way.fits}</p>
+              <p class="fact"><b>{t.inTheDraft}</b> <span lang="en">{way.name}</span></p>
+            </div>
+          ))}
+        </div>
+        <p class="note">{t.theExtraBytesAreThe} <a href={home(lang) + 'rpl/'}>{t.theArticleAboutRPL}</a>.</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="no-checksum-to-catch-a-wrong-rule">{titleOf('no-checksum-to-catch-a-wrong-rule')}</h2>
+        <p>{t.overIEEE802154}</p>
+        <p>{t.thatProtectsTheBytesIn}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="how-do-the-rules-reach-the-devices">{titleOf('how-do-the-rules-reach-the-devices')}</h2>
+        <p>{t.theDraftForIEEE802}</p>
+        <p>{t.theMostDevelopedProposalIs} <a href={management}>{t.CORECONFRuleManagement}</a>{t.lastUpdatedOn16December}</p>
+        <p>{t.itAlsoDealsWithThe}</p>
+        <ol class="replacing">
+          {replacing.map(step => (
+            <li>
+              <h3>{step[0]}</h3>
+              {[step[2], step[3]].map((side, i) => (
+                <div class="side">
+                  <b>{'AB'[i]}</b>
+                  {side.map(item => <span class={item[1]} title={states[item[1]]} role="img" aria-label={t.rule({ item, states })}>{item[0]}</span>)}
+                </div>
+              ))}
+              <p>{step[1]}</p>
+            </li>
+          ))}
+        </ol>
+        <ul class="legend states">
+          {Object.entries(states).map(([state, name]) => <li><i class={state}></i> {name}</li>)}
+        </ul>
+        <h3>{t.whatIsStillMissing}</h3>
+        <p>{t.theFirstRulesIncludingThe}</p>
+        <p>
+          {t.itIsNotAnOfficial} <a href="https://datatracker.ietf.org/doc/minutes-127-schc/">{t.itsMeetingInNovember2026}</a>{t.theQuestionCameUpHow}
+        </p>
+        <p set:html={mono(t.theDraftForIEEE8022)} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="compress-it-yourself">{titleOf('compress-it-yourself')}</h2>
+        <p>{t.theseAreThe48Bytes}</p>
+        <Squeeze groups={squeezed} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="6lowpan-or-schc">{titleOf('6lowpan-or-schc')}</h2>
+        <p>{t.n6LoWPANNeedsLittlePreparationAnd}</p>
+        <p>{t.SCHCCanAlsoCompressCoAP}</p>
+        <div class="actions"><a class="button" href={draft}>{t.readTheDraft}</a></div>
+      </div>
+    </section>
+    <References list={[8724, 8824, [draft, 'Transmission of SCHC-compressed packets over IEEE 802.15.4 networks', t.internetDraftVersion152026], [management, 'CORECONF Rule management for SCHC', t.internetDraftVersion32026], ['https://datatracker.ietf.org/doc/html/draft-ietf-schc-architecture-07', 'Static Context Header Compression (SCHC) Architecture', t.internetDraftVersion72026], 6282, 4944]} sections={sections} />
+    <Respond path={path}>{t.thisArticleFollowsVersion15}</Respond>
+    <ReadNext list={[
+      ['6lowpan', t.theMethodThatSCHCCompetes],
+      ['rpl', t.howANetworkGetsA],
+    ]} />
+  </main>
+  <script>
+    import '../../scripts/sections.js';
+    import '../../scripts/squeeze.js';
+    import '../../scripts/tips.js';
+  </script>
+</Page>

@@ -1,0 +1,19 @@
+---
+// What a radio measures, in a box of 24 by 24. The root is a router.
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  class?: string;
+  [attribute: string]: any;
+  node: any;
+}
+
+const { node, class: className, ...rest } = Astro.props;
+const lang = langOf(Astro);
+const { devices, router } = getData(lang);
+---
+
+<g class:list={['device', className]} transform={`translate(${node.x - 16} ${node.y - 16}) scale(${32 / 24})`} {...rest}>
+  <path d={node.parent ? devices[node.id % devices.length] : router} />
+</g>

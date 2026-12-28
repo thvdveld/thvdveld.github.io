@@ -1,0 +1,15 @@
+---
+import { profiles, langOf } from '../lib/site';
+import texts from '../text';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<section id="contact">
+  <div class="wrap">
+    <h2>{t.getInTouch}</h2>
+    <a class="mail" href="mailto:thibaut.vandervelden@hotmail.com" data-goatcounter-click="email-contact">thibaut.vandervelden@hotmail.com</a>
+    <div class="links">{profiles.map(profile => <a href={profile[1]}>{profile[0]}</a>)}</div>
+  </div>
+</section>

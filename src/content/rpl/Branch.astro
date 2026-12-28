@@ -1,0 +1,17 @@
+---
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  class?: string;
+  [attribute: string]: any;
+  node: any;
+  parent: any;
+}
+
+const { node, parent, class: className, ...rest } = Astro.props;
+const lang = langOf(Astro);
+const { line } = getData(lang);
+---
+
+<path class:list={['branch', className]} pathLength="1" d={line([node, parent], [], 0)} {...rest} />

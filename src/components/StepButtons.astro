@@ -1,0 +1,13 @@
+---
+// The buttons of a drawing in steps. They appear when the script runs.
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<div class="controls-row" hidden>
+  <button type="button">{t.previousStep}</button>
+  <button type="button">{t.nextStep}</button>
+</div>

@@ -1,0 +1,58 @@
+---
+import Segment from '../../components/Segment.astro';
+import { place, explain, band, round } from '../../lib/article';
+import getData from './data';
+import { langOf } from '../../lib/site';
+import texts from './text';
+
+interface Props {
+  down?: any;
+}
+
+const { down } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const { before, after, steps, short } = getData(lang);
+
+const scale = down ? 9.4 : 24, start = down ? 30 : 0, thick = down ? 108 : 72;
+const v = down ? [0, 108, 206, 314] : [36, 108, 214, 286];
+const a = place(before, scale, start), b = place(after, scale, start + (50 - 27) / 2 * scale);
+---
+
+<svg class:list={['drawing', 'explained', down ? 'down' : 'across']} viewBox={down ? '0 0 335 505' : '0 0 1200 322'} role="group" aria-label={t.n50BytesBecome27}>
+  {steps.map((step, i) => (
+    <g {...explain(step[0], step[2], step[5], true)}>
+      <path class:list={['band', step[1]]} d={band(down, a[i], b[i], v[1], v[2])} />
+      {[a, b].map((bar, row) => {
+        const at = bar[i], size = (row ? after : before)[i], middle = (at[0] + at[1]) / 2, room = at[1] - at[0];
+        return (
+          <>
+            <Segment down={down} colour={step[1]} at={at} v={row ? v[2] : v[0]} thick={thick} />
+            {down ? (
+              room > 24 ? (
+                <text class={'on-' + step[1]} x={v[row * 2] + 54} y={round(middle + 5)} text-anchor="middle">
+                  <tspan class="count">{size}</tspan> {room > 40 ? short[step[1]] : ''}
+                </text>
+              ) : <text x="321" y={round(middle + 5)}>{size}</text>
+            ) : (
+              <text class={'on-' + step[1]} x={round(middle)} y={v[row * 2] + 43} text-anchor="middle">
+                <tspan class="count">{size}</tspan> {room > 100 ? short[step[1]] : ''}
+              </text>
+            )}
+          </>
+        );
+      })}
+    </g>
+  ))}
+  {down ? (
+    <>
+      <text class="title" x="0" y="18">{t.original}</text>
+      <text class="title" x="206" y="18">{t.compressed}</text>
+    </>
+  ) : (
+    <>
+      <text class="title" x="0" y="22">{t.original50Bytes}</text>
+      <text class="title" x="276" y="314">{t.compressed27Bytes}</text>
+    </>
+  )}
+</svg>

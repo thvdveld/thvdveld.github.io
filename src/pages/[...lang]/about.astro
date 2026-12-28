@@ -1,0 +1,185 @@
+---
+// Who I am: work, publications, education and skills. One template, three pages: /about/, /nl/about/ and /fr/about/.
+// Paper and thesis titles are not translated.
+//
+// Colours (see styles.sass): orange = embedded, pink = networking, purple = security.
+import Page from '../../layouts/Page.astro';
+import Contact from '../../components/Contact.astro';
+import Row from '../../content/about/Row.astro';
+import { site, aboutMe, me, home, langOf } from '../../lib/site';
+import { getPerson } from '../../lib/person';
+import getData from '../../content/about/data';
+import texts from '../../content/about/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const person = getPerson(lang);
+const { publications, authors, theses, skills } = getData(lang);
+
+const title = t.thibautVanderveldenEmbeddedSoftwareEngineer;
+const description = t.embeddedSoftwareEngineerAtScioTeq;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'ProfilePage',
+      '@id': `${site}${aboutMe(lang)}#page`,
+      url: `${site}${aboutMe(lang)}`,
+      name: title,
+      description,
+      inLanguage: lang,
+      mainEntity: me,
+    },
+    person,
+    ...publications.flatMap(({ year, papers }) => papers.map(paper => ({
+      '@type': 'ScholarlyArticle',
+      '@id': `https://doi.org/${paper.doi}`,
+      url: `https://doi.org/${paper.doi}`,
+      headline: paper.title,
+      datePublished: String(year),
+      inLanguage: 'en',
+      isPartOf: { '@type': 'Periodical', name: paper.journal },
+      author: paper.authors.split(/, | & /).map(name => name === 'T. Vandervelden' ? me : { '@type': 'Person', name }),
+    }))),
+  ],
+};
+---
+
+<Page title={title} description={description} path={aboutMe} type="profile" data={structuredData}>
+  <main>
+    <div class="hero wrap">
+      <h1>{t.aboutMe}</h1>
+      <p class="lead">{t.embeddedSoftwareEngineerAtScioTeq2}</p>
+      <div class="actions">
+        <a class="button" href={`/assets/cv-thibaut-vandervelden-${lang}.pdf`} data-goatcounter-click={`cv-${lang}`}>{t.openMyCV}</a>
+        <a href="mailto:thibaut.vandervelden@hotmail.com" data-goatcounter-click="email-top">{t.emailMe}</a>
+      </div>
+    </div>
+    <div id="work">
+      <Row colour="orange" kind={t.now} name="ScioTeq" status={t.since2026}>
+        <p>{t.iAmAnEmbeddedSoftware}</p>
+        <a href="https://www.scioteq.com/">{t.aboutScioTeq}</a>
+      </Row>
+      <Row colour="purple" kind={t.research} name={t.phDInEngineeringSciences} status="2019–2025">
+        <p>{t.atTheVrijeUniversiteitBrussel}</p>
+        <a href="#publications">{t.seeMyPublications}</a>
+      </Row>
+      <Row colour="pink" kind="Open source" name="smoltcp" status={t.maintainerInactive}>
+        <p>{t.aTCPIPStackIn}</p>
+        <a href={home(lang) + '6lowpan/'}>{t.how6LoWPANWorks}</a>
+        <a href={home(lang) + '6lowpan-ghc/'}>{t.how6LoWPANGHCWorks}</a>
+        <a href={home(lang) + 'rpl/'}>{t.howRPLWorks}</a>
+        <a href="https://github.com/smoltcp-rs/smoltcp">{t.seeTheCode}</a>
+      </Row>
+      <Row colour="blue" kind={t.sideProjects} name="dot15d4, cc2538-hal" status={t.startedByMe}>
+        <p><b>dot15d4</b> <span>{t.isAnIEEE80215}</span> <b>cc2538-hal</b> <span>{t.isAHardwareAbstractionLayer}</span></p>
+        <a href="https://github.com/dot15d4-rs/dot15d4">{t.dot15d4Code}</a>
+        <a href="https://github.com/thvdveld/cc2538-hal">{t.cc2538HalCode}</a>
+      </Row>
+      <Row colour="green" kind={t.contributions} name="Clippy, Scapy, blurhash-rs" status={t.smallFixes}>
+        <p>
+          <span>{t.smallFixesAndAdditionsTo}</span> <a href="https://github.com/rust-lang/rust-clippy">Clippy</a>, <a href="https://github.com/secdev/scapy">Scapy</a>, <a href="https://github.com/whisperfish/blurhash-rs">blurhash-rs</a>, <a href="https://github.com/rust-embedded/svd2rust">svd2rust</a>, <a href="https://github.com/lake-rs/lakers">lakers</a> <span>{t.and}</span> <a href="https://github.com/whisperfish/rust-phonenumber">rust-phonenumber</a>. <span>{t.in2020IAlsoHelped}</span> <a href="https://github.com/beademingstoestel/OpenSource_ventilator_lungs">{t.openSourceVentilator}</a>.
+        </p>
+      </Row>
+    </div>
+    <section id="publications">
+      <div class="timeline-head wrap">
+        <h2 id="publications-title">{t.publications}</h2>
+        <div>
+          <button id="earlier" type="button" aria-label={t.earlierPublications}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" />
+            </svg>
+          </button>
+          <button id="later" type="button" aria-label={t.laterPublications}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="timeline" tabindex="0" role="region" aria-labelledby="publications-title">
+        <div class="rail">
+          {publications.map(entry => (
+            entry.papers.length ? (
+              <section class="year" aria-label={entry.year}>
+                <h3><span>{entry.year}</span></h3>
+                <ol>
+                  {entry.papers.map(paper => (
+                    <li class:list={[paper.colour, paper.lead && 'lead-paper']}>
+                      <h4><a href={`https://doi.org/${paper.doi}`} lang="en">{paper.title}</a></h4>
+                      <p class="summary">{paper.summary}</p>
+                      <p class="journal">{paper.journal}</p>
+                      <p set:html={authors(paper.authors)} />
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : (
+              <div class="year empty" aria-hidden="true">
+                <h3><span>{entry.year}</span></h3>
+              </div>
+            )
+          ))}
+        </div>
+      </div>
+    </section>
+    <section id="education">
+      <div class="wrap">
+        <div class="shelf">
+          <div class="shelf-head">
+            <h2>{t.education}</h2>
+            <p>Vrije Universiteit Brussel</p>
+          </div>
+          <ol class="theses">
+            {theses.map(thesis => (
+              <li class={thesis.class}>
+                <div class="book">
+                  <h3 lang="en">{thesis.title}</h3>
+                  <span>Thibaut Vandervelden</span>
+                </div>
+                <i></i>
+                <div class="caption">
+                  <span class="years">{thesis.years}</span>
+                  <span class="pill"><span>{thesis.degree}</span> <span class="detail">{thesis.field}</span></span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+    <section id="skills">
+      <div class="wrap">
+        <h2>{t.skills}</h2>
+        <div class="skills">
+          {skills.map(group => (
+            <div class={group.colour}>
+              <h3>{group.title}</h3>
+              <ul>
+                {group.items.map(skill => (
+                  <li class:list={[skill.size, skill.core && 'core']}>
+                    <span>{skill.name}</span>
+                    {skill.detail ? (
+                      <>
+                        {' '}
+                        <span class="detail">{skill.detail}</span>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+    <Contact />
+  </main>
+  <script>
+    import '../../scripts/timeline.js';
+    import '../../scripts/motion.js';
+  </script>
+</Page>

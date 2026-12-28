@@ -1,0 +1,24 @@
+---
+// Every earlier byte as a small square. order: the places that are tried, one after the other, `step` at a time
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  label: any;
+  total: any;
+  order: any;
+  hit?: any;
+  step?: any;
+}
+
+const { label, total, order, hit, step } = Astro.props;
+const lang = langOf(Astro);
+const { range } = getData(lang);
+---
+
+<div class="places" role="img" aria-label={label}>
+  {range(0, total).map((_, i) => {
+    const turn = order.indexOf(i);
+    return <i class:list={[turn >= 0 && 'tried', i === hit && 'hit']} style={turn >= 0 ? `--n:${Math.floor(turn / (step || 1))}` : undefined}></i>;
+  })}
+</div>

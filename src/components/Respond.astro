@@ -1,0 +1,36 @@
+---
+// Where to respond. The block says something about this article in particular.
+import { getTopicOf } from '../lib/topics';
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  path: any;
+}
+
+const { path } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const topicOf = getTopicOf(lang);
+
+const subject = encodeURIComponent(topicOf(path)[1]);
+---
+
+<section class="ruled">
+  <div class="wrap">
+    <h2>{t.foundAMistake}</h2>
+    <p>
+      {Astro.slots.has('default') ? (
+        <>
+          <slot />
+          {' '}
+        </>
+      ) : null}
+      {t.correctionsQuestionsAndOtherOpinions}
+    </p>
+    <div class="actions">
+      <a href={`mailto:thibaut.vandervelden@hotmail.com?subject=${subject}`} data-goatcounter-click="email-article">{t.emailMe}</a>
+      <a href={`https://github.com/thvdveld/thvdveld.github.io/issues/new?title=${subject}`}>{t.openAnIssueOnGitHub}</a>
+    </div>
+  </div>
+</section>

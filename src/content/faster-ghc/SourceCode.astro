@@ -1,0 +1,14 @@
+---
+import getData from './data';
+import { langOf } from '../../lib/site';
+
+interface Props {
+  text: any;
+}
+
+const { text } = Astro.props;
+const lang = langOf(Astro);
+const { highlight } = getData(lang);
+---
+
+<pre class="source-code" tabindex="0" lang="en"><code set:html={highlight(text)} /></pre>

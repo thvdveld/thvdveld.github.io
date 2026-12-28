@@ -1,0 +1,20 @@
+---
+// In the introduction: the reading time, which sections.js fills in, and on a wide screen the sections
+import SectionList from './SectionList.astro';
+import { langOf } from '../lib/site';
+import texts from '../text';
+
+interface Props {
+  sections: any;
+}
+
+const { sections } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+---
+
+<p class="minutes" data-words={t.nMinutesToRead}></p>
+<nav class="contents" aria-labelledby="contents-title">
+  <p id="contents-title">{t.inThisArticle}</p>
+  <SectionList sections={sections} />
+</nav>

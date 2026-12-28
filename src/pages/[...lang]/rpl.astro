@@ -1,0 +1,236 @@
+---
+// The page about RPL in smoltcp: /rpl/, /nl/rpl/ and /fr/rpl/.
+//
+// The tree is calculated here with the rules of RFC 6552 (OF0) and the default values of RFC 6550.
+import Page from '../../layouts/Page.astro';
+import Branch from '../../content/rpl/Branch.astro';
+import Contents from '../../components/Contents.astro';
+import Device from '../../content/rpl/Device.astro';
+import ReadNext from '../../components/ReadNext.astro';
+import References from '../../components/References.astro';
+import Respond from '../../components/Respond.astro';
+import StepButtons from '../../components/StepButtons.astro';
+import Tiers from '../../content/rpl/Tiers.astro';
+import WhereAmI from '../../components/WhereAmI.astro';
+import { home, langOf } from '../../lib/site';
+import { getArticle, explain, rfc, smoltcp } from '../../lib/article';
+import getData from '../../content/rpl/data';
+import texts from '../../content/rpl/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const article = getArticle(lang);
+const {
+  story, nodes, links, turn, failed, orphan, from, depth, rescue, senders,
+  hears, large, rows, near, lights, up, network, start, end, routes, line,
+  words, messages, dio, intervals,
+} = getData(lang);
+
+const path = lang => `${home(lang)}rpl/`;
+const title = t.RPLInRustRoutesFor;
+const description = t.howTheRoutingProtocolRPL;
+const structuredData = article(path, title, description, ['RPL', 'RFC 6550', 'IPv6', 'smoltcp', 'Rust']);
+// The sections, as [address, title]. The list of sections and the headings use this.
+const sections = [
+  ['which-neighbour-is-closer', t.whichNeighbourIsCloser],
+  ['and-the-way-back-down', t.andTheWayBackDown],
+  ['what-they-say-to-each-other', t.whatTheySayToEach],
+  ['how-often-should-they-speak', t.howOftenShouldTheySpeak],
+  ['what-i-added-to-smoltcp', t.whatIAddedToSmoltcp],
+  ['references', t.references],
+];
+const titleOf = id => sections.find(section => section[0] === id)[1];
+---
+
+<Page title={title} description={description} path={path} type="article" data={structuredData}>
+  <main class="article">
+    <section class="hero wrap">
+      <h1>{t.RPLFindingTheWayBetween}</h1>
+      <p class="lead">{t.aSmallRadioReachesOnly}</p>
+      <Contents sections={sections} />
+    </section>
+    <WhereAmI sections={sections} />
+    <section class="wrap">
+      <h2 id="which-neighbour-is-closer">{titleOf('which-neighbour-is-closer')}</h2>
+      <div class="player growing" data-last="4">
+        <div>
+          <p>{t.imagineSensorsAllOverA}</p>
+          <p>{t.aRadioDoesNotNeed}</p>
+          <ol class="captions" aria-live="polite">
+            {story.map((part, i) => <li data-show={i}><b>{part[0]}</b> {part[1]}</li>)}
+          </ol>
+          <StepButtons />
+        </div>
+        <svg class="network explained" viewBox="-100 0 740 396" role="group" aria-label={t.aNetworkOf10Sensors}>
+          <Tiers />
+          <line class="wire" x1={nodes[0].x} y1={nodes[0].y} x2="500" y2={nodes[0].y} />
+          <path class="cloud" d="M520 76a21 21 0 0 1-3-41.500a33 33 0 0 1 61-10a26 26 0 0 1 34 25a13.500 13.500 0 0 1-6 26.500z" />
+          <text class="internet" x="561" y="62" text-anchor="middle">internet</text>
+          {links.map(link => <line class="reach" x1={link[0].x} y1={link[0].y} x2={link[1].x} y2={link[1].y} />)}
+          {nodes.slice(1).map(node => <Branch node={node} parent={node.parent} class="pink" style={turn(node)} data-part={`e${node.id}`} data-show={node === failed || node === orphan ? from(depth(node)).replace(' 4', '') : from(depth(node))} />)}
+          <Branch node={orphan} parent={rescue} class="pink late" data-part="e9b" data-show="4" />
+          <clipPath id="air">
+            <rect x="-100" y="0" width="740" height="396" rx="10" />
+          </clipPath>
+          <g class="air" clip-path="url(#air)">
+            {senders.map(one => (
+              <g class="late" data-show={one[0]} style={`--turn:${one[2]}`}>
+                <circle class="wave" cx={one[1].x} cy={one[1].y} r="195" />
+                {/* One message, and a copy for everybody in range. They start under the sender and end under the receivers. */}
+                {hears(one[0], one[1]).map(other => (
+                  <g class="message" style={`--x:${other.x - one[1].x}px;--y:${other.y - one[1].y}px`}>
+                    <rect x={one[1].x - 15} y={one[1].y - 11} width="30" height="22" rx="3" />
+                    <path d={`M${one[1].x - 12} ${one[1].y - 7}l12 9l12 -9`} />
+                  </g>
+                ))}
+              </g>
+            ))}
+          </g>
+          {nodes.map(node => (
+            <>
+              {node.parent ? (
+                <g class="node plain">
+                  <circle cx={node.x} cy={node.y} r={large(node)} />
+                  <Device node={node} data-show={node === failed ? '0 1 2 3' : null} />
+                  {node === failed && <path class="cross late" data-show="4" d={`M${node.x - 7} ${node.y - 7}l14 14m0 -14l-14 14`} />}
+                </g>
+              ) : null}
+              <g class:list={['node', node.parent ? 'pink' : 'yellow']} style={node.parent ? turn(node) : undefined} data-show={node === failed || node === orphan ? from(depth(node)).replace(' 4', '') : from(depth(node))} {...explain(`n${node.id}`, node.parent ? t.fromTheRoot({ rows, depth, node }) : t.theRoot, node.parent ? t.hearsOtherRadiosItsParent({ near, node }) : t.oftenTheRadioWithA, true, lights(up(node)))}>
+                <circle cx={node.x} cy={node.y} r={large(node)} />
+                <Device node={node} />
+              </g>
+            </>
+          ))}
+          <g class="node pink late" data-show="4" {...explain('n9b', t.aNewParent, t.also2HopsFromThe, true, 'n9b e9b ' + lights(up(rescue)))}>
+            <circle cx={orphan.x} cy={orphan.y} r={large(orphan)} />
+            <Device node={orphan} />
+          </g>
+        </svg>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="and-the-way-back-down">{titleOf('and-the-way-back-down')}</h2>
+        <p>{t.upIsEasyAlwaysTo}</p>
+        <div class="choose" hidden>
+          <span>{t.pointAtARadioOr}</span>
+          <button class="pink" type="button" value="a" aria-pressed="false">A</button>
+          <button class="orange" type="button" value="b" aria-pressed="true">B</button>
+        </div>
+        <div class="routes" data-network={JSON.stringify(network)} data-a={start.id} data-b={end.id}>
+          {routes.map((route, r) => (
+            <div data-mode={route.mode}>
+              <h3>{route.name}</h3>
+              <svg class="network" viewBox="82 8 536 372" role="group" aria-label={route.name}>
+                {nodes.slice(1).map(node => <Branch node={node} parent={node.parent} class="plain" />)}
+                <path class="leg pink" d={line(route.up, route.down, -5)} />
+                <path class="leg orange" d={line(route.down, route.up, 5)} />
+                {nodes.map(node => (
+                  <g class={`node ${node === start ? 'pink' : node === end ? 'orange' : node.parent ? 'plain' : 'yellow'}`} data-node={node.id} tabindex={r ? null : 0} role={r ? null : 'button'} aria-label={r ? null : t.radio({ node })}>
+                    <circle class="target" cx={node.x} cy={node.y} r="44" />
+                    <circle cx={node.x} cy={node.y} r="24" />
+                    <text x={node.x} y={node.y + 10}>{node === start ? 'A' : node === end ? 'B' : ''}</text>
+                  </g>
+                ))}
+                <circle class="packet off" r="11" />
+              </svg>
+              <p class="hops" aria-live={r ? null : 'polite'}>{route.hops || words.many.replace('{n}', route.up.length + route.down.length - 2)}</p>
+              <p>{route.text}</p>
+              <p class="term">{route.term}</p>
+            </div>
+          ))}
+        </div>
+        <ul class="legend">
+          <li class="pink"><i></i> {t.upToTheParent}</li>
+          <li class="orange"><i></i> {t.downToB}</li>
+          <li class="yellow"><i></i> {t.root}</li>
+        </ul>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap split">
+        <div>
+          <h2 id="what-they-say-to-each-other">{titleOf('what-they-say-to-each-other')}</h2>
+          <p>{t.everythingAboveHappensWithFour}</p>
+          <p class="note"><a href={home(lang) + '6lowpan-ghc/'}>{t.howWeMadeTheseMessages}</a></p>
+        </div>
+        <ul class="steps">
+          {messages.map(message => <li><span class="years">{message[0]}</span><span>{message[1]}</span></li>)}
+        </ul>
+      </div>
+      <div class="wrap">
+        <details class="deeper">
+          <summary>{t.forTheCuriousAReal}</summary>
+          <div>
+            <p>{t.these92BytesTellA}</p>
+            <div class="fields">
+              {dio.map(row => (
+                <div class:list={['field-row', row[0]]}>
+                  <b>{row[1]}</b>
+                  <div class="bytes">{row[2].split(' ').map(value => <i>{value}</i>)}</div>
+                  <p>{row[3]}</p>
+                </div>
+              ))}
+            </div>
+            <p class="note">
+              {t.basedOnACaptureFrom} <a href={rfc(7400)}>RFC 7400</a>, {t.whichShrinksItTo52} <a href={home(lang) + '6lowpan-ghc/'}>{t.howThatWorks}</a>
+            </p>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="how-often-should-they-speak">{titleOf('how-often-should-they-speak')}</h2>
+        <p>{t.aRadioHasToRepeat}</p>
+        <p>{t.soThePauseDoublesEach}</p>
+        <div class="clock">
+          <ol class="trickle explained">
+            {intervals.map((item, i) => (
+              <li class:list={['pink', i === 5 ? 'reset' : '']} style={`--size:${item[0]}`} {...explain('interval-' + i, t.intervalOfMs({ item }), t.firstHalfOnlyListenIn, true)}>
+                <i style={`--at:${item[1]}`}></i>
+                {i === 5 && <b>{t.somethingChanges}</b>}
+                <span class="length">{item[0]}{item[0] >= 32 && <span class={item[0] === 32 ? 'wide' : ''}>{' '}ms</span>}</span>
+              </li>
+            ))}
+          </ol>
+          <p class="time" aria-hidden="true">{t.time}</p>
+        </div>
+        <ul class="legend">
+          <li><i class="dot"></i> {t.theRadioSendsItsDIO}</li>
+          <li class="pink pale"><i></i> {t.onlyListening}</li>
+          <li class="pink"><i></i> {t.maySpeakAtARandom}</li>
+        </ul>
+        <p class="note">{t.withTheDefaultValuesOf}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="what-i-added-to-smoltcp">{titleOf('what-i-added-to-smoltcp')}</h2>
+        <p>{t.theBuildingBlocksOfRPL}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2>{t.readMore}</h2>
+        <div class="actions">
+          <a class="button" href={`${smoltcp}/pull/869`}>{t.openThePullRequest}</a>
+          <a href={`${smoltcp}/tree/main/src/iface/rpl`}>{t.readTheRPLCodeIn}</a>
+        </div>
+      </div>
+    </section>
+    <References list={[6550, 6552, 6206, 7400]} sections={sections} />
+    <Respond path={path} />
+    <ReadNext list={[
+      ['6lowpan', t.howIPv6PacketsFitIn],
+      ['6lowpan-ghc', t.RPLMessagesTakeUpA],
+    ]} />
+  </main>
+  <script>
+    import '../../scripts/sections.js';
+    import '../../scripts/tips.js';
+    import '../../scripts/steps.js';
+  </script>
+</Page>

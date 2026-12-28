@@ -1,0 +1,347 @@
+---
+// How the search for repeats in GHC became faster: /faster-ghc/, /nl/faster-ghc/ and /fr/faster-ghc/.
+//
+// The code is in the ghc repository. The example is the DIO in figure 9 of RFC 7400 (packet longer_rpl).
+// The cycles are from ghc/tools/cortex-m-bench/history.jsonl: an emulated Cortex-M4, opt-level 3.
+// The numbers of places were counted by replaying both searches on that packet: 41 searches that try all 48 + i earlier
+// positions (3380), and 19 searches that follow the lists (52).
+import Page from '../../layouts/Page.astro';
+import ByteRow from '../../content/faster-ghc/ByteRow.astro';
+import SourceCode from '../../content/faster-ghc/SourceCode.astro';
+import Contents from '../../components/Contents.astro';
+import GainList from '../../components/GainList.astro';
+import ReadNext from '../../components/ReadNext.astro';
+import PacketPlot from '../../content/faster-ghc/PacketPlot.astro';
+import Places from '../../content/faster-ghc/Places.astro';
+import References from '../../components/References.astro';
+import Respond from '../../components/Respond.astro';
+import RunAgain from '../../content/faster-ghc/RunAgain.astro';
+import Score from '../../content/faster-ghc/Score.astro';
+import StepButtons from '../../components/StepButtons.astro';
+import InShort from '../../components/InShort.astro';
+import WhereAmI from '../../components/WhereAmI.astro';
+import { home, langOf } from '../../lib/site';
+import { getArticle, rfc, getBytes, paper } from '../../lib/article';
+import getMeasurements, { initialCycles } from '../../lib/measurements';
+import getData from '../../content/faster-ghc/data';
+import texts from '../../content/faster-ghc/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const article = getArticle(lang);
+const bytes = getBytes(lang);
+const { versions } = getMeasurements(lang);
+const {
+  slow, ahead, searching, walk, withBytes, rows, earlier, hot, starts, back,
+  range, lastIn, cell, hunt, fast, overflow, gains, all, count, change, factor,
+  paperVersion,
+} = getData(lang);
+
+const path = lang => `${home(lang)}faster-ghc/`;
+const title = t.optimizingA6LoWPANGHCCompressor;
+const description = t.findingRepeatedBytesWithoutLooking;
+const structuredData = article(path, title, description, ['6LoWPAN-GHC', 'RFC 7400', 'LZ77', 'Rust', 'Cortex-M4']);
+// The sections, as [address, title]. The list of sections and the headings use this.
+const sections = [
+  ['where-was-the-time-going', t.whereWasTheTimeGoing],
+  ['one-search-up-close', t.oneSearchUpClose],
+  ['idea-1-search-for-pairs-of-bytes', t.idea1SearchForPairs],
+  ['idea-2-stop-when-nothing-can-be-better', t.idea2StopWhenNothing],
+  ['idea-3-compare-four-bytes-at-a-time', t.idea3CompareFourBytes],
+  ['idea-4-keep-a-hash-table-of-pairs', t.idea4KeepAHash],
+  ['the-first-version-had-a-bug', t.theFirstVersionHadA],
+  ['what-it-gained-and-what-it-costs', t.whatItGainedAndWhat],
+  ['beyond-ghc', t.beyondGHC],
+  ['references', t.references],
+];
+const titleOf = id => sections.find(section => section[0] === id)[1];
+---
+
+<Page title={title} description={description} path={path} type="article" data={structuredData}>
+  <main class="article">
+    <section class="hero wrap">
+      <h1>{t.optimizingA6LoWPANGHCCompressor2}</h1>
+      <p class="lead">{t.GHCShortensPacketsByPointing}</p>
+      <Contents sections={sections} />
+    </section>
+    <WhereAmI sections={sections} />
+    <InShort lines={[
+      t.fourChangesToTheSearch,
+      t.thePriceIsMemory1,
+      t.iCountedTheCyclesIn,
+    ]} />
+    <section class="wrap">
+      <h2 id="where-was-the-time-going">{titleOf('where-was-the-time-going')}</h2>
+      <p><a href={home(lang) + '6lowpan-ghc/'}>{t.genericHeaderCompression}</a> {t.replacesBytesThatOccurredBefore}</p>
+      <p>{t.decodingOneIsACopy}</p>
+      <p>{t.thisIsTheSearchFrom}</p>
+      <SourceCode text={slow} />
+      <p set:html={t.atPositionITheTwo} />
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="one-search-up-close">{titleOf('one-search-up-close')}</h2>
+        <p>{t.thePacketIsADIO} <a href={rfc(7400)}>RFC 7400</a>. {t.sayTheCompressorHasHandled}</p>
+        <div class="memory looking">
+          <p class="what">{t.comingNext}</p>
+          <ByteRow values={ahead} colour="pink" />
+        </div>
+        <p>{t.itMayReferToThose}</p>
+        <div class="player" data-last="3" data-search={JSON.stringify(searching)}>
+          <ol class="captions" aria-live="polite">
+            {walk.map((step, i) => <li data-show={i}><b set:html={withBytes(step[0])} /> <Fragment set:html={withBytes(step[1])} /></li>)}
+          </ol>
+          <StepButtons />
+          <div class="memory">
+            {rows.map((row, r) => (
+              <>
+                <p class:list={['what', r === 3 ? 'first' : '']}>{row[0]}</p>
+                <div class:list={['bytes', r === 3 ? 'first' : '']}>
+                  {earlier.slice(row[1], row[1] + 16).map((value, n) => {
+                    const i = row[1] + n;
+                    return <i class="source blue" data-hot={hot[i]}>{value}</i>;
+                  })}
+                </div>
+              </>
+            ))}
+          </div>
+          <p class="told" aria-live="polite">{t.orSearchYourselfPointAt}</p>
+        </div>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="idea-1-search-for-pairs-of-bytes">{titleOf('idea-1-search-for-pairs-of-bytes')}</h2>
+        <div class="idea">
+          <div>
+            <p set:html={withBytes(t.aSingleByteIsA)} />
+            <p>{t.searchingForPairsLosesNothing}</p>
+            <p set:html={withBytes(t.whichPairToSearchFor)} />
+            <p set:html={withBytes(t.GHCAlreadyEncodesTheTwo)} />
+          </div>
+          <div class="race">
+            <div class="lanes">
+              <div>
+                <h3 set:html={withBytes(t.searchFor0000)} />
+                <p><b>{starts('0000', 82).length}</b> {t.placesToTry}</p>
+                <Places label={t.n30OfThe82Earlier} total={82} order={back(starts('0000', 82))} />
+              </div>
+              <div>
+                <h3 set:html={withBytes(t.searchFor0001)} />
+                <p><b>{starts('0001', 82).length}</b> {t.placesToTry}</p>
+                <Places label={t.n2OfThe82Earlier} total={82} order={back(starts('0001', 82))} hit={44} />
+              </div>
+            </div>
+            <RunAgain />
+          </div>
+        </div>
+        <Score before={initialCycles} after={versions[0][2]} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="idea-2-stop-when-nothing-can-be-better">{titleOf('idea-2-stop-when-nothing-can-be-better')}</h2>
+        <div class="idea">
+          <div>
+            <p>{t.theFirstVersionAlwaysScans}</p>
+            <p set:html={withBytes(t.thatGivesASimpleReason)} />
+          </div>
+          <div class="race">
+            <div class="lanes">
+              <div>
+                <h3>{t.firstVersion}</h3>
+                <p><b>132</b> {t.placesFromFrontToBack}</p>
+                <Places label={t.theFirstVersionTriesAll} total={132} order={range(0, 132)} hit={108} />
+              </div>
+              <div>
+                <h3>{t.newVersion}</h3>
+                <p><b>1</b> {t.place}</p>
+                <Places label={t.theNewVersionTries1} total={132} order={[108]} hit={108} />
+              </div>
+            </div>
+            <RunAgain />
+          </div>
+        </div>
+        <Score before={versions[0][2]} after={versions[1][2]} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="idea-3-compare-four-bytes-at-a-time">{titleOf('idea-3-compare-four-bytes-at-a-time')}</h2>
+        <div class="idea">
+          <div>
+            <p>{t.aCortexM4Has32}</p>
+            <p set:html={withBytes(t.inTheSearchFor20)} />
+          </div>
+          <div class="race">
+            <div class="lanes">
+              <div>
+                <h3>{t.oneAtATime}</h3>
+                <p><b>47</b> {t.comparisons}</p>
+                <Places label={t.n47ComparisonsOnePlaceEach} total={108} order={back(range(60, 107))} hit={60} />
+              </div>
+              <div>
+                <h3>{t.fourAtATime}</h3>
+                <p><b>12</b> {t.comparisons}</p>
+                <Places label={t.n12ComparisonsFourPlacesEach} total={108} order={back(range(59, 107))} hit={60} step={4} />
+              </div>
+            </div>
+            <RunAgain />
+          </div>
+        </div>
+        <h3>{t.findingOneByteInsideA}</h3>
+        <div class="idea">
+          <div>
+            <p>{t.XORGives0WhereTwo}</p>
+            <p set:html={withBytes(t.theSecondByteBecomesZero)} />
+          </div>
+          <div class="xor">
+            {[[t.inMemory, ['00', '20', '02', '0d'], 'blue'], [t.whatILookFor, ['20', '20', '20', '20'], 'orange'], ['XOR', ['20', '00', '22', '2d'], 'radio']].map((row: any) => (
+              <>
+                <p class="what">{row[0]}</p>
+                <div class:list={['bytes', row[2]]}>{row[1].map(value => <i class={row[0] === 'XOR' && value === '00' ? 'found' : ''}>{value}</i>)}</div>
+              </>
+            ))}
+          </div>
+        </div>
+        <details class="deeper">
+          <summary>{t.forTheCuriousFindingThat}</summary>
+          <div>
+            <p set:html={withBytes(t.add7fToTheLowest)} />
+            <SourceCode text={['const LOW: u32 = 0x7f7f_7f7f;', 'let equal = !(((diff & LOW) + LOW) | diff | LOW);'].join('\n')} />
+          </div>
+        </details>
+        <Score before={versions[1][2]} after={versions[2][2]} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="idea-4-keep-a-hash-table-of-pairs">{titleOf('idea-4-keep-a-hash-table-of-pairs')}</h2>
+        <div class="idea">
+          <div>
+            <p>{t.soFarTheSearchStill}</p>
+            <p set:html={t.oneByteForEachOf} />
+            <p>{t.eachEntryHoldsTheMost}</p>
+          </div>
+          <div class="player" data-last="3">
+            <svg class="hunt" viewBox="0 0 484 206" role="img" aria-label={t.entry162PointsToPosition}>
+              <text x="0" y="14">{t.hashTable}</text>
+              <text x="176" y="14">{t.earlierBytes}</text>
+              {[160, 161, 162, 163, 164].map((number, d) => {
+                const y = 26 + d * 35, place = lastIn(number);
+                return (
+                  <g class="entry" data-hot={number === 162 ? '0 1' : undefined}>
+                    <rect x="0" y={y} width="112" height="29" rx="4" />
+                    <text x="10" y={y + 20}>{number}</text>
+                    <text class="inside" x="102" y={y + 20} text-anchor="end">{place === undefined ? '–' : place}</text>
+                  </g>
+                );
+              })}
+              {range(0, 132).map(i => <rect class="place" x={cell(i).x} y={cell(i).y} width="16" height="16" rx="3" data-hot={i === 108 ? '1 2' : i === 60 ? '2 3' : undefined} />)}
+              <path class="hop" data-show="1 2 3" d={`M112 ${26 + 2 * 35 + 14.5}C150 ${26 + 2 * 35 + 14.5} 150 200 270 200S${cell(108).x + 8} 190 ${cell(108).x + 8} ${cell(108).y + 21}m-5 5l5 -6l5 6`} />
+              <path class="hop" data-show="2 3" d={`M${cell(108).x + 19} ${cell(108).y + 8}C${cell(108).x + 62} ${cell(108).y} ${cell(108).x + 62} ${cell(60).y + 16} ${cell(60).x + 20} ${cell(60).y + 8}m6 -4l-6 4l5 6`} />
+            </svg>
+            <ol class="captions" aria-live="polite">
+              {hunt.map((step, i) => <li data-show={i}><b set:html={withBytes(step[0])} /><Fragment set:html={' ' + withBytes(step[1])} /></li>)}
+            </ol>
+            <StepButtons />
+          </div>
+        </div>
+        <ul class="facts-list cards">
+          <li>
+            <b>{t.anEmptyEntryEndsThe}</b>
+            <p set:html={withBytes(t.afterTheMatchOf16)} />
+          </li>
+          <li>
+            <b>{t.differentPairsCanCollide}</b>
+            <p set:html={withBytes(t.n1f27AlsoHashesTo)} />
+          </li>
+        </ul>
+        <h3>{t.inRust}</h3>
+        <SourceCode text={fast} />
+        <p>{t.forTheWholePacketThe}</p>
+        <Score before={versions[3][2]} after={versions[4][2]} />
+        <p class="note">{t.smallChangesToTheSearch}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="the-first-version-had-a-bug">{titleOf('the-first-version-had-a-bug')}</h2>
+        <p>{t.duringTheRewriteIFound}</p>
+        <SourceCode text={overflow} />
+        <p>{t.theValue2NeedsTwo}</p>
+        <p>{t.iNowTestTheSearch}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="what-it-gained-and-what-it-costs">{titleOf('what-it-gained-and-what-it-costs')}</h2>
+        <p>{t.theVersionInThePaper}</p>
+        <GainList gains={gains} />
+        <h3>{t.versionByVersion}</h3>
+        <table class="versions">
+          <thead>
+            <tr>
+              <th scope="col">{t.version}</th>
+              <th scope="col">{t.oneDIO} <small>{t.cycles}</small></th>
+              <th scope="col">{t.thisStep} <small>{t.cyclesAgainstTheRowAbove}</small></th>
+              <th scope="col">{t.n39Packets} <small>{t.againstThePaper}</small></th>
+              <th scope="col">RAM <small>{bytes}</small></th>
+              <th scope="col">Flash <small>{t.extraBytes}</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            {all.map((version, v) => {
+              const size = (version[2] / initialCycles * 100).toFixed(1);
+              return (
+                <tr class:list={[v === 5 && 'chosen', v === 6 && 'trial']}>
+                  <th scope="row">{version[0]}</th>
+                  <td class="cycles">
+                    <div class="bar" style={'--size:' + size}><i aria-hidden="true"></i><span>{count(version[2])}</span></div>
+                  </td>
+                  <td data-name={t.thisStep}>{v ? change(all[v - 1][2], version[2]) : ''}</td>
+                  <td data-name={t.n39Packets}>{factor(paperVersion[3], version[3])}</td>
+                  <td data-name="RAM">{count(version[5])}</td>
+                  <td data-name="Flash">{v ? '+' + count(version[4]) : 0}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p>{t.theLastRowIsAn}</p>
+        <h3>{t.packetByPacket}</h3>
+        <p>{t.theGainDependsOnThe}</p>
+        <PacketPlot />
+        <PacketPlot down />
+        <p>{t.theHashTableHasTo}</p>
+        <details class="deeper">
+          <summary>{t.howIMeasuredThis}</summary>
+          <div>
+            <p>{t.theCyclesWereCountedIn}</p>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="beyond-ghc">{titleOf('beyond-ghc')}</h2>
+        <p>{t.GHCIsASmallMember}</p>
+        <div class="actions"><a class="button" href={home(lang) + '6lowpan-ghc/'}>{t.howMuchEnergyThisSaves}</a></div>
+      </div>
+    </section>
+    <References list={[[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], 7400]} sections={sections} />
+    <Respond path={path} />
+    <ReadNext list={[
+      ['6lowpan-ghc', t.whatGHCDoesWithA],
+      ['rpl', t.thePacketInThisArticle],
+    ]} />
+  </main>
+  <script>
+    import '../../scripts/sections.js';
+    import '../../scripts/squeeze.js';
+    import '../../scripts/tips.js';
+    import '../../scripts/steps.js';
+  </script>
+</Page>

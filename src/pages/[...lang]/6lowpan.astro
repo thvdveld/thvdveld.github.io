@@ -1,0 +1,141 @@
+---
+// The page about 6LoWPAN in smoltcp: /6lowpan/, /nl/6lowpan/ and /fr/6lowpan/.
+//
+// The byte counts are measured: smoltcp (commit 9061cfc) sent a UDP message from port 40000 to 40001,
+// between two neighbours with 8-byte radio addresses. The uncompressed frame is calculated from RFC 4944.
+import Page from '../../layouts/Page.astro';
+import Contents from '../../components/Contents.astro';
+import FragmentDrawing from '../../content/6lowpan/FragmentDrawing.astro';
+import FrameDrawing from '../../content/6lowpan/FrameDrawing.astro';
+import HeaderDrawing from '../../content/6lowpan/HeaderDrawing.astro';
+import ReadNext from '../../components/ReadNext.astro';
+import References from '../../components/References.astro';
+import Respond from '../../components/Respond.astro';
+import Squeeze from '../../components/Squeeze.astro';
+import WhereAmI from '../../components/WhereAmI.astro';
+import { home, langOf } from '../../lib/site';
+import { getArticle, getBytes, explain } from '../../lib/article';
+import getData from '../../content/6lowpan/data';
+import texts from '../../content/6lowpan/text';
+
+export { getStaticPaths } from '../../lib/site';
+
+const lang = langOf(Astro);
+const t = texts[lang];
+const article = getArticle(lang);
+const bytes = getBytes(lang);
+const { message, count, fields, squeezed } = getData(lang);
+
+const path = lang => `${home(lang)}6lowpan/`;
+const title = t.n6LoWPANInRustIPv6Over;
+const description = t.how6LoWPANShrinks48Bytes;
+const structuredData = article(path, title, description, ['6LoWPAN', 'IPv6', 'IEEE 802.15.4', 'smoltcp', 'Rust']);
+// The sections, as [address, title]. The list of sections and the headings use this.
+const sections = [
+  ['one-radio-frame-byte-by-byte', t.oneRadioFrameByteBy],
+  ['the-same-message-twice', t.theSameMessageTwice],
+  ['two-bytes-instead-of-forty', t.twoBytesInsteadOfForty],
+  ['when-a-packet-does-not-fit', t.whenAPacketDoesNot],
+  ['compress-it-yourself', t.nowCompressItYourself],
+  ['try-it-yourself', t.tryItYourself],
+  ['references', t.references],
+];
+const titleOf = id => sections.find(section => section[0] === id)[1];
+---
+
+<Page title={title} description={description} path={path} type="article" data={structuredData}>
+  <main class="article">
+    <div class="hero wrap">
+      <h1>{t.n6LoWPANIPv6InTinyRadio}</h1>
+      <p class="lead">{t.IEEE802154Radios}</p>
+      <Contents sections={sections} />
+    </div>
+    <WhereAmI sections={sections} />
+    <section class="wrap">
+      <h2 id="one-radio-frame-byte-by-byte">{titleOf('one-radio-frame-byte-by-byte')}</h2>
+      <p>{t.bothBarsAreOneFrame}</p>
+      <FrameDrawing />
+      <FrameDrawing down />
+      <p class="note">{t.drawnToScaleTheCompressed}</p>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="the-same-message-twice">{titleOf('the-same-message-twice')}</h2>
+        <p>{t.aSensorSendsItsNeighbour} <span class="code">{'{"temp":21.5}'}</span>. {t.thisIsEveryByteThat}</p>
+        <div class="message explained">
+          <div class="sides" aria-hidden="true"><span></span><b>{t.withoutCompression85Bytes}</b><b>{t.with6LoWPAN45Bytes}</b></div>
+          {message.map(group => (
+            <div class:list={['group', group.colour]}>
+              <p>
+                <b>{group.name}</b> <span>{count(group, 'before') === count(group, 'after') ? count(group, 'before') + ' ' + bytes : t.toBytes({ count, group })}</span>
+              </p>
+              {['before', 'after'].map(side => (
+                <div class="bytes">
+                  {group.fields.map(item => item[side].length ? <span class="field" {...explain(item.key, item.title, item.text, side === 'before' || !item.before.length)}>{item[side].map((byte, n) => <i>{byte}{group.text ? <b>{group.text[n]}</b> : null}</i>)}</span> : null)}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p class="note">{t.smoltcpProducedBothPacketsAnd}</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="two-bytes-instead-of-forty">{titleOf('two-bytes-instead-of-forty')}</h2>
+        <p>{t.muchOfAnIPv6Header}</p>
+        <p>{t.so6LoWPANLeavesAllOf}</p>
+        <div class="header-drawing explained">
+          <HeaderDrawing />
+          <HeaderDrawing down />
+          <ol style={`--across:${fields.map(field => `minmax(0, ${field.slot}fr)`).join(' ')};--down:${fields.map(field => field.tall + 'px').join(' ')}`}>
+            {fields.map((field, i) => <li {...explain('field-' + i, `${field.name}, ${field.length}`, field.more)}><b>{field.name}</b><span>{field.text}</span></li>)}
+          </ol>
+        </div>
+        <p class="note">{t.thisIsTheBestCase} <a href="https://www.rfc-editor.org/rfc/rfc6282#section-3">RFC 6282</a>.</p>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="when-a-packet-does-not-fit">{titleOf('when-a-packet-does-not-fit')}</h2>
+        <p>{t.IPv6ExpectsEveryNetworkTo}</p>
+        <FragmentDrawing />
+        <FragmentDrawing down />
+        <ul class="legend">
+          <li class="green"><i></i> {t.data}</li>
+          <li class="radio"><i></i> {t.radioHeaderAndChecksum}</li>
+          <li class="pink"><i></i> {t.n6LoWPANFragmentNumberAndCompressed}</li>
+          <li class="blue"><i></i> {t.compressedUDPHeader}</li>
+        </ul>
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="compress-it-yourself">{titleOf('compress-it-yourself')}</h2>
+        <p>{t.theseAreTheIPv6And}</p>
+        <Squeeze groups={squeezed} />
+      </div>
+    </section>
+    <section class="ruled">
+      <div class="wrap">
+        <h2 id="try-it-yourself">{titleOf('try-it-yourself')}</h2>
+        <p>{t.smoltcpComesWithAnExample}</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs">{t.openTheExample}</a>
+          <a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan">{t.readThe6LoWPANCode}</a>
+        </div>
+      </div>
+    </section>
+    <References list={[4944, 6282, 8200, 768, 4291]} sections={sections} />
+    <Respond path={path} />
+    <ReadNext list={[
+      ['6lowpan-ghc', t.n6LoWPANLeavesEverythingAfterThe],
+      ['schc', t.theSameHeadersIn2],
+    ]} />
+  </main>
+  <script>
+    import '../../scripts/sections.js';
+    import '../../scripts/squeeze.js';
+    import '../../scripts/tips.js';
+  </script>
+</Page>
