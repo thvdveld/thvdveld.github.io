@@ -36,11 +36,25 @@
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       }
       
+      
     </script>
   </head>
   <body>
     <header class="wrap"><span>thvdveld.be</span>
-      <nav><a href="#work">Parcours</a><a href="#publications">Publications</a><a href="#education">Formation</a><a href="#skills">Compétences</a><a href="#contact">Contact</a></nav>
+      <nav><a href="#work">Parcours</a>
+        <details class="menu">
+          <summary>Blog
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ul>
+            <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
+            <li><a href="/fr/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
+            <li><a href="/fr/rpl/"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
+          </ul>
+        </details><a href="#publications">Publications</a><a href="#education">Formation</a><a href="#skills">Compétences</a><a href="#contact">Contact</a>
+      </nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Langue"><a href="/nl/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
         <button class="theme" type="button" aria-label="Version sombre">
@@ -86,7 +100,7 @@
             </svg>
           </summary>
           <div class="details">
-            <p>Une pile TCP/IP en Rust pour systèmes embarqués. J’ai conçu la fragmentation et le réassemblage IPv4, 6LoWPAN et des améliorations d’IPv6. Je suis toujours mainteneur, mais pas actif en ce moment.</p><a href="https://github.com/smoltcp-rs/smoltcp">Voir le code</a>
+            <p>Une pile TCP/IP en Rust pour systèmes embarqués. J’ai conçu la fragmentation et le réassemblage IPv4, 6LoWPAN et des améliorations d’IPv6. Je suis toujours mainteneur, mais pas actif en ce moment.</p><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a><a href="/fr/rpl/">Comment fonctionne RPL</a><a href="https://github.com/smoltcp-rs/smoltcp">Voir le code</a>
           </div>
         </details>
         <details class="blue" name="work">
@@ -119,6 +133,126 @@
           </div>
         </details>
       </div>
+      <section id="blog">
+        <div class="wrap">
+          <h2>Blog</h2>
+          <ul class="posts">
+            <li class="yellow">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect x="1" y="5" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect x="58.95275590551181" y="5" width="101.30708661417323" height="60" rx="3"></rect>
+                <rect x="162.25984251968504" y="5" width="18.15748031496063" height="60" rx="3"></rect>
+                <rect class="light" x="182.41732283464566" y="5" width="136.58267716535434" height="60" rx="3"></rect>
+                <rect x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
+                <rect x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
+                <rect class="light" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
+              </svg>
+              <h3><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a></h3>
+              <p>48 octets d’en-têtes deviennent 9, pour laisser plus de place aux données dans une trame radio de 127 octets.</p>
+            </li>
+            <li class="orange">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect x="214" y="76" width="24" height="12" rx="2"></rect>
+                <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
+              </svg>
+              <h3><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a></h3>
+              <p>Il raccourcit aussi ce que 6LoWPAN laisse intact. J’ai mesuré quand cela économise de l’énergie.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+              </svg>
+              <h3><a href="/fr/rpl/">Comment fonctionne RPL</a></h3>
+              <p>Comment chaque petite radio découvre quelle voisine doit transmettre ses paquets.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
       <section id="publications">
         <div class="timeline-head wrap">
           <h2 id="publications-title">Publications</h2>
@@ -400,5 +534,6 @@
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/home.js"></script>
   </body>
 </html>

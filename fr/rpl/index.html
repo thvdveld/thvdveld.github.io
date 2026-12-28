@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <title>RPL en Rust : des routes pour petites radios, dans smoltcp</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="canonical" href="https://thvdveld.be/fr/rpl/">
+    <link rel="alternate" hreflang="en" href="https://thvdveld.be/rpl/">
+    <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/">
+    <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/rpl/">
+    <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/rpl/">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="thvdveld.be">
+    <meta property="og:title" content="RPL en Rust : des routes pour petites radios, dans smoltcp">
+    <meta property="og:description" content="Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.">
+    <meta property="og:url" content="https://thvdveld.be/fr/rpl/">
+    <meta property="og:locale" content="fr_BE">
+    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/rpl/#article","url":"https://thvdveld.be/fr/rpl/","headline":"RPL en Rust : des routes pour petites radios, dans smoltcp","description":"Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["RPL","RFC 6550","IPv6","smoltcp","Rust"]}</script>
+    <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <script>
+      {
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      }
+      
+      
+    </script>
+  </head>
+  <body>
+    <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
+      <nav><a href="/fr/#work">Parcours</a>
+        <details class="menu">
+          <summary>Blog
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ul>
+            <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
+            <li><a href="/fr/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
+            <li><a href="/fr/rpl/" aria-current="page"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
+          </ul>
+        </details><a href="/fr/#publications">Publications</a><a href="/fr/#education">Formation</a><a href="/fr/#skills">Compétences</a><a href="/fr/#contact">Contact</a>
+      </nav>
+      <div class="controls">
+        <div class="languages" role="group" aria-label="Langue"><a href="/nl/rpl/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/rpl/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/rpl/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
+        <button class="theme" type="button" aria-label="Version sombre">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle class="sun" cx="12" cy="12" r="4.2"></circle>
+            <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+            <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="article">
+      <section class="hero wrap">
+        <h1>RPL : trouver son chemin entre petites radios</h1>
+        <p class="lead">Une petite radio n’atteint que les radios autour d’elle. Pour aller plus loin, un paquet passe de l’une à l’autre. RPL, un protocole de routage, décide qui le passe à qui. J’en ai écrit une implémentation en Rust, pour la pile TCP/IP smoltcp.</p>
+      </section>
+      <section class="wrap">
+        <h2>Quelle voisine est plus proche ?</h2>
+        <div class="player growing" data-last="4">
+          <div>
+            <p>Imaginez des capteurs dans tout un bâtiment. Une radio, la racine, est reliée à internet, et les autres veulent lui envoyer leurs mesures. La plupart sont trop loin.</p>
+            <p>Pour cela, une radio n’a pas besoin de carte. Elle doit seulement savoir quelle voisine est plus proche de la racine : son parent. Si chacune passe ses paquets à son parent, tous arrivent.</p>
+            <ol class="captions" aria-live="polite">
+              <li data-show="0"><b>Personne ne connaît encore le chemin</b> 
+Chaque cercle est un capteur avec une radio : pour la température, l’humidité, la lumière ou une porte. Un pointillé en relie deux qui s’entendent. Seule la racine est reliée à internet.
+              </li>
+              <li data-show="1"><b>La racine s’annonce</b> 
+Elle dit une seule fois : « je suis la racine ». Toutes les radios à portée entendent ce même message. C’est le multicast. Trois radios savent maintenant : je suis à 1 saut.
+              </li>
+              <li data-show="2"><b>Elles transmettent</b> 
+Ces trois radios disent chacune à leur tour : « je suis à 1 saut de la racine ». Tout le monde autour l’entend, même la racine. Pour quatre radios, c’est nouveau : elles sont à 2 sauts.
+              </li>
+              <li data-show="3"><b>Tout le monde a un chemin</b> 
+Les trois dernières sont à 3 sauts. Chaque radio sait maintenant quelle voisine est son parent. Survolez ou touchez une radio pour voir son chemin vers la racine.
+              </li>
+              <li data-show="4"><b>Et si une radio tombe en panne ?</b> 
+La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 2 sauts de la racine, et la choisit. Personne d’autre ne doit changer.
+              </li>
+            </ol>
+            <div class="controls-row" hidden>
+              <button type="button">Étape précédente</button>
+              <button type="button">Étape suivante</button>
+            </div>
+          </div>
+          <svg class="network explained" viewBox="-100 0 740 396" role="group" aria-label="Un réseau de 10 capteurs et d’une racine reliée à internet, avec l’arbre construit par RPL">
+            <rect class="tier" data-show="1 2 3 4" x="-100" y="14" width="740" height="68" rx="10"></rect>
+            <text class="rank" data-show="1 2 3 4" x="-84" y="57">racine</text>
+            <rect class="tier" data-show="1 2 3 4" x="-100" y="114" width="740" height="68" rx="10"></rect>
+            <text class="rank" data-show="1 2 3 4" x="-84" y="157">1 saut</text>
+            <rect class="tier" data-show="2 3 4" x="-100" y="214" width="740" height="68" rx="10"></rect>
+            <text class="rank" data-show="2 3 4" x="-84" y="257">2 sauts</text>
+            <rect class="tier" data-show="3 4" x="-100" y="314" width="740" height="68" rx="10"></rect>
+            <text class="rank" data-show="3 4" x="-84" y="357">3 sauts</text>
+            <line class="wire" x1="350" y1="48" x2="500" y2="48"></line>
+            <path class="cloud" d="M520 76a21 21 0 0 1-3-41.500a33 33 0 0 1 61-10a26 26 0 0 1 34 25a13.500 13.500 0 0 1-6 26.500z"></path>
+            <text class="internet" x="561" y="62" text-anchor="middle">internet</text>
+            <line class="reach" x1="350" y1="48" x2="185" y2="148"></line>
+            <line class="reach" x1="350" y1="48" x2="350" y2="148"></line>
+            <line class="reach" x1="350" y1="48" x2="515" y2="148"></line>
+            <line class="reach" x1="185" y1="148" x2="350" y2="148"></line>
+            <line class="reach" x1="185" y1="148" x2="110" y2="248"></line>
+            <line class="reach" x1="185" y1="148" x2="285" y2="248"></line>
+            <line class="reach" x1="350" y1="148" x2="515" y2="148"></line>
+            <line class="reach" x1="350" y1="148" x2="285" y2="248"></line>
+            <line class="reach" x1="350" y1="148" x2="415" y2="248"></line>
+            <line class="reach" x1="515" y1="148" x2="415" y2="248"></line>
+            <line class="reach" x1="515" y1="148" x2="590" y2="248"></line>
+            <line class="reach" x1="110" y1="248" x2="285" y2="248"></line>
+            <line class="reach" x1="110" y1="248" x2="110" y2="348"></line>
+            <line class="reach" x1="285" y1="248" x2="415" y2="248"></line>
+            <line class="reach" x1="285" y1="248" x2="285" y2="348"></line>
+            <line class="reach" x1="285" y1="248" x2="415" y2="348"></line>
+            <line class="reach" x1="415" y1="248" x2="590" y2="248"></line>
+            <line class="reach" x1="415" y1="248" x2="285" y2="348"></line>
+            <line class="reach" x1="415" y1="248" x2="415" y2="348"></line>
+            <line class="reach" x1="110" y1="348" x2="285" y2="348"></line>
+            <line class="reach" x1="285" y1="348" x2="415" y2="348"></line>
+            <path class="branch pink" pathLength="1" d="M185 148L350 48" style="--turn:0;" data-part="e1" data-show="1 2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M350 148L350 48" style="--turn:0;" data-part="e2" data-show="1 2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M515 148L350 48" style="--turn:0;" data-part="e3" data-show="1 2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M110 248L185 148" style="--turn:1;" data-part="e4" data-show="2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M285 248L350 148" style="--turn:0;" data-part="e5" data-show="2 3"></path>
+            <path class="branch pink" pathLength="1" d="M415 248L350 148" style="--turn:0;" data-part="e6" data-show="2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M590 248L515 148" style="--turn:2;" data-part="e7" data-show="2 3 4"></path>
+            <path class="branch pink" pathLength="1" d="M110 348L110 248" style="--turn:0;" data-part="e8" data-show="3 4"></path>
+            <path class="branch pink" pathLength="1" d="M285 348L285 248" style="--turn:1;" data-part="e9" data-show="3"></path>
+            <path class="branch pink" pathLength="1" d="M415 348L415 248" style="--turn:2;" data-part="e10" data-show="3 4"></path>
+            <path class="branch pink late" pathLength="1" d="M285 348L415 248" data-part="e9b" data-show="4"></path>
+            <clipPath id="air">
+              <rect x="-100" y="0" width="740" height="396" rx="10"></rect>
+            </clipPath>
+            <g class="air" clip-path="url(#air)">
+              <g class="late" data-show="1" style="--turn:0">
+                <circle class="wave" cx="350" cy="48" r="195"></circle>
+                <g class="message" style="--x:-165px;--y:100px">
+                  <rect x="335" y="37" width="30" height="22" rx="3"></rect>
+                  <path d="M338 41l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:0px;--y:100px">
+                  <rect x="335" y="37" width="30" height="22" rx="3"></rect>
+                  <path d="M338 41l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:165px;--y:100px">
+                  <rect x="335" y="37" width="30" height="22" rx="3"></rect>
+                  <path d="M338 41l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="2" style="--turn:0">
+                <circle class="wave" cx="350" cy="148" r="195"></circle>
+                <g class="message" style="--x:0px;--y:-100px">
+                  <rect x="335" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M338 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-165px;--y:0px">
+                  <rect x="335" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M338 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:165px;--y:0px">
+                  <rect x="335" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M338 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-65px;--y:100px">
+                  <rect x="335" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M338 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:65px;--y:100px">
+                  <rect x="335" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M338 141l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="2" style="--turn:1">
+                <circle class="wave" cx="185" cy="148" r="195"></circle>
+                <g class="message" style="--x:165px;--y:-100px">
+                  <rect x="170" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M173 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:165px;--y:0px">
+                  <rect x="170" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M173 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-75px;--y:100px">
+                  <rect x="170" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M173 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:100px;--y:100px">
+                  <rect x="170" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M173 141l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="2" style="--turn:2">
+                <circle class="wave" cx="515" cy="148" r="195"></circle>
+                <g class="message" style="--x:-165px;--y:-100px">
+                  <rect x="500" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M503 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-165px;--y:0px">
+                  <rect x="500" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M503 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-100px;--y:100px">
+                  <rect x="500" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M503 141l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:75px;--y:100px">
+                  <rect x="500" y="137" width="30" height="22" rx="3"></rect>
+                  <path d="M503 141l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="3" style="--turn:0">
+                <circle class="wave" cx="110" cy="248" r="195"></circle>
+                <g class="message" style="--x:75px;--y:-100px">
+                  <rect x="95" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M98 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:175px;--y:0px">
+                  <rect x="95" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M98 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:0px;--y:100px">
+                  <rect x="95" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M98 241l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="3" style="--turn:1">
+                <circle class="wave" cx="285" cy="248" r="195"></circle>
+                <g class="message" style="--x:-100px;--y:-100px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:65px;--y:-100px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-175px;--y:0px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:130px;--y:0px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:0px;--y:100px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:130px;--y:100px">
+                  <rect x="270" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M273 241l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="3" style="--turn:2">
+                <circle class="wave" cx="415" cy="248" r="195"></circle>
+                <g class="message" style="--x:-65px;--y:-100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:100px;--y:-100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-130px;--y:0px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:175px;--y:0px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-130px;--y:100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:0px;--y:100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="3" style="--turn:3">
+                <circle class="wave" cx="590" cy="248" r="195"></circle>
+                <g class="message" style="--x:-75px;--y:-100px">
+                  <rect x="575" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M578 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-175px;--y:0px">
+                  <rect x="575" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M578 241l12 9l12 -9"></path>
+                </g>
+              </g>
+              <g class="late" data-show="4" style="--turn:0">
+                <circle class="wave" cx="415" cy="248" r="195"></circle>
+                <g class="message" style="--x:-65px;--y:-100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:100px;--y:-100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:175px;--y:0px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:-130px;--y:100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+                <g class="message" style="--x:0px;--y:100px">
+                  <rect x="400" y="237" width="30" height="22" rx="3"></rect>
+                  <path d="M403 241l12 9l12 -9"></path>
+                </g>
+              </g>
+            </g>
+            <g class="node yellow" data-show="0 1 2 3 4" data-part="n0" data-title="La racine" data-tip="Souvent la radio reliée à internet." data-lights="n0 e0" tabindex="0" role="img" aria-label="La racine. Souvent la radio reliée à internet.">
+              <circle cx="350" cy="48" r="34"></circle>
+              <g class="device" transform="translate(334 32) scale(1.3333333333333333)">
+                <path d="M4 13h16v7H4zM8 13V5M16 13V5M7.5 16.5h.01M11 16.5h6"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="185" cy="148" r="27"></circle>
+              <g class="device" transform="translate(169 132) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="1 2 3 4" data-part="n1" data-title="1 saut jusqu’à la racine" data-tip="Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n1 e1 n0 e0" tabindex="0" role="img" aria-label="1 saut jusqu’à la racine. Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="185" cy="148" r="27"></circle>
+              <g class="device" transform="translate(169 132) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="350" cy="148" r="27"></circle>
+              <g class="device" transform="translate(334 132) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="1 2 3 4" data-part="n2" data-title="1 saut jusqu’à la racine" data-tip="Entend 5 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n2 e2 n0 e0" tabindex="0" role="img" aria-label="1 saut jusqu’à la racine. Entend 5 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="350" cy="148" r="27"></circle>
+              <g class="device" transform="translate(334 132) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="515" cy="148" r="27"></circle>
+              <g class="device" transform="translate(499 132) scale(1.3333333333333333)">
+                <path d="M7 20.5V4h10v16.5M4.5 20.5h15M13.8 12v1.5"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="1 2 3 4" data-part="n3" data-title="1 saut jusqu’à la racine" data-tip="Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n3 e3 n0 e0" tabindex="0" role="img" aria-label="1 saut jusqu’à la racine. Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="515" cy="148" r="27"></circle>
+              <g class="device" transform="translate(499 132) scale(1.3333333333333333)">
+                <path d="M7 20.5V4h10v16.5M4.5 20.5h15M13.8 12v1.5"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="110" cy="248" r="27"></circle>
+              <g class="device" transform="translate(94 232) scale(1.3333333333333333)">
+                <path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:1" data-show="2 3 4" data-part="n4" data-title="2 sauts jusqu’à la racine" data-tip="Entend 3 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n4 e4 n1 e1 n0 e0" tabindex="0" role="img" aria-label="2 sauts jusqu’à la racine. Entend 3 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="110" cy="248" r="27"></circle>
+              <g class="device" transform="translate(94 232) scale(1.3333333333333333)">
+                <path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="285" cy="248" r="27"></circle>
+              <g class="device" transform="translate(269 232) scale(1.3333333333333333)" data-show="0 1 2 3">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+              <path class="cross late" data-show="4" d="M278 241l14 14m0 -14l-14 14"></path>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="2 3" data-part="n5" data-title="2 sauts jusqu’à la racine" data-tip="Entend 6 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n5 e5 n2 e2 n0 e0" tabindex="0" role="img" aria-label="2 sauts jusqu’à la racine. Entend 6 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="285" cy="248" r="27"></circle>
+              <g class="device" transform="translate(269 232) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="415" cy="248" r="27"></circle>
+              <g class="device" transform="translate(399 232) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="2 3 4" data-part="n6" data-title="2 sauts jusqu’à la racine" data-tip="Entend 6 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n6 e6 n2 e2 n0 e0" tabindex="0" role="img" aria-label="2 sauts jusqu’à la racine. Entend 6 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="415" cy="248" r="27"></circle>
+              <g class="device" transform="translate(399 232) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="590" cy="248" r="27"></circle>
+              <g class="device" transform="translate(574 232) scale(1.3333333333333333)">
+                <path d="M7 20.5V4h10v16.5M4.5 20.5h15M13.8 12v1.5"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:2" data-show="2 3 4" data-part="n7" data-title="2 sauts jusqu’à la racine" data-tip="Entend 2 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n7 e7 n3 e3 n0 e0" tabindex="0" role="img" aria-label="2 sauts jusqu’à la racine. Entend 2 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="590" cy="248" r="27"></circle>
+              <g class="device" transform="translate(574 232) scale(1.3333333333333333)">
+                <path d="M7 20.5V4h10v16.5M4.5 20.5h15M13.8 12v1.5"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="110" cy="348" r="27"></circle>
+              <g class="device" transform="translate(94 332) scale(1.3333333333333333)">
+                <path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:0" data-show="3 4" data-part="n8" data-title="3 sauts jusqu’à la racine" data-tip="Entend 2 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n8 e8 n4 e4 n1 e1 n0 e0" tabindex="0" role="img" aria-label="3 sauts jusqu’à la racine. Entend 2 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="110" cy="348" r="27"></circle>
+              <g class="device" transform="translate(94 332) scale(1.3333333333333333)">
+                <path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="285" cy="348" r="27"></circle>
+              <g class="device" transform="translate(269 332) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:1" data-show="3" data-part="n9" data-title="3 sauts jusqu’à la racine" data-tip="Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n9 e9 n5 e5 n2 e2 n0 e0" tabindex="0" role="img" aria-label="3 sauts jusqu’à la racine. Entend 4 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="285" cy="348" r="27"></circle>
+              <g class="device" transform="translate(269 332) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+            <g class="node plain">
+              <circle cx="415" cy="348" r="27"></circle>
+              <g class="device" transform="translate(399 332) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node pink" style="--turn:2" data-show="3 4" data-part="n10" data-title="3 sauts jusqu’à la racine" data-tip="Entend 3 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine." data-lights="n10 e10 n6 e6 n2 e2 n0 e0" tabindex="0" role="img" aria-label="3 sauts jusqu’à la racine. Entend 3 autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.">
+              <circle cx="415" cy="348" r="27"></circle>
+              <g class="device" transform="translate(399 332) scale(1.3333333333333333)">
+                <path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"></path>
+              </g>
+            </g>
+            <g class="node pink late" data-show="4" data-part="n9b" data-title="Un nouveau parent" data-tip="Aussi à 2 sauts de la racine : cette radio reste donc à 3 sauts." data-lights="n9b e9b n6 e6 n2 e2 n0 e0" tabindex="0" role="img" aria-label="Un nouveau parent. Aussi à 2 sauts de la racine : cette radio reste donc à 3 sauts.">
+              <circle cx="285" cy="348" r="27"></circle>
+              <g class="device" transform="translate(269 332) scale(1.3333333333333333)">
+                <path d="M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z"></path>
+              </g>
+            </g>
+          </svg>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Et pour redescendre ?</h2>
+          <p>Monter est facile : toujours vers le parent. Mais supposons que A soit un interrupteur et B une lampe. Un parent a beaucoup de radios en dessous de lui : laquelle mène à B ? Quelqu’un doit le retenir. Il y a trois choix, et le réseau en utilise un.</p>
+          <div class="choose" hidden><span>Touchez une radio pour déplacer</span>
+            <button class="pink" type="button" value="a" aria-pressed="false">A</button>
+            <button class="orange" type="button" value="b" aria-pressed="true">B</button>
+          </div>
+          <div class="routes" data-network="{&quot;nodes&quot;:[{&quot;x&quot;:350,&quot;y&quot;:48,&quot;parent&quot;:null},{&quot;x&quot;:185,&quot;y&quot;:148,&quot;parent&quot;:0},{&quot;x&quot;:350,&quot;y&quot;:148,&quot;parent&quot;:0},{&quot;x&quot;:515,&quot;y&quot;:148,&quot;parent&quot;:0},{&quot;x&quot;:110,&quot;y&quot;:248,&quot;parent&quot;:1},{&quot;x&quot;:285,&quot;y&quot;:248,&quot;parent&quot;:2},{&quot;x&quot;:415,&quot;y&quot;:248,&quot;parent&quot;:2},{&quot;x&quot;:590,&quot;y&quot;:248,&quot;parent&quot;:3},{&quot;x&quot;:110,&quot;y&quot;:348,&quot;parent&quot;:4},{&quot;x&quot;:285,&quot;y&quot;:348,&quot;parent&quot;:5},{&quot;x&quot;:415,&quot;y&quot;:348,&quot;parent&quot;:6}],&quot;words&quot;:{&quot;one&quot;:&quot;1 saut&quot;,&quot;many&quot;:&quot;{n} sauts&quot;,&quot;none&quot;:&quot;A ne peut pas joindre B&quot;}}" data-a="9" data-b="10">
+            <div data-mode="up">
+              <h3>1. Personne ne retient rien</h3>
+              <svg class="network" viewBox="82 8 536 372" role="group" aria-label="1. Personne ne retient rien">
+                <path class="branch plain" pathLength="1" d="M185 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M350 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M515 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M110 248L185 148"></path>
+                <path class="branch plain" pathLength="1" d="M285 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M415 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M590 248L515 148"></path>
+                <path class="branch plain" pathLength="1" d="M110 348L110 248"></path>
+                <path class="branch plain" pathLength="1" d="M285 348L285 248"></path>
+                <path class="branch plain" pathLength="1" d="M415 348L415 248"></path>
+                <path class="leg pink" d="M285 348L285 248M285 248L350 148M350 148L350 48"></path>
+                <path class="leg orange" d=""></path>
+                <g class="node yellow" data-node="0" tabindex="0" role="button" aria-label="Radio 1">
+                  <circle class="target" cx="350" cy="48" r="44"></circle>
+                  <circle cx="350" cy="48" r="24"></circle>
+                  <text x="350" y="58"></text>
+                </g>
+                <g class="node plain" data-node="1" tabindex="0" role="button" aria-label="Radio 2">
+                  <circle class="target" cx="185" cy="148" r="44"></circle>
+                  <circle cx="185" cy="148" r="24"></circle>
+                  <text x="185" y="158"></text>
+                </g>
+                <g class="node plain" data-node="2" tabindex="0" role="button" aria-label="Radio 3">
+                  <circle class="target" cx="350" cy="148" r="44"></circle>
+                  <circle cx="350" cy="148" r="24"></circle>
+                  <text x="350" y="158"></text>
+                </g>
+                <g class="node plain" data-node="3" tabindex="0" role="button" aria-label="Radio 4">
+                  <circle class="target" cx="515" cy="148" r="44"></circle>
+                  <circle cx="515" cy="148" r="24"></circle>
+                  <text x="515" y="158"></text>
+                </g>
+                <g class="node plain" data-node="4" tabindex="0" role="button" aria-label="Radio 5">
+                  <circle class="target" cx="110" cy="248" r="44"></circle>
+                  <circle cx="110" cy="248" r="24"></circle>
+                  <text x="110" y="258"></text>
+                </g>
+                <g class="node plain" data-node="5" tabindex="0" role="button" aria-label="Radio 6">
+                  <circle class="target" cx="285" cy="248" r="44"></circle>
+                  <circle cx="285" cy="248" r="24"></circle>
+                  <text x="285" y="258"></text>
+                </g>
+                <g class="node plain" data-node="6" tabindex="0" role="button" aria-label="Radio 7">
+                  <circle class="target" cx="415" cy="248" r="44"></circle>
+                  <circle cx="415" cy="248" r="24"></circle>
+                  <text x="415" y="258"></text>
+                </g>
+                <g class="node plain" data-node="7" tabindex="0" role="button" aria-label="Radio 8">
+                  <circle class="target" cx="590" cy="248" r="44"></circle>
+                  <circle cx="590" cy="248" r="24"></circle>
+                  <text x="590" y="258"></text>
+                </g>
+                <g class="node plain" data-node="8" tabindex="0" role="button" aria-label="Radio 9">
+                  <circle class="target" cx="110" cy="348" r="44"></circle>
+                  <circle cx="110" cy="348" r="24"></circle>
+                  <text x="110" y="358"></text>
+                </g>
+                <g class="node pink" data-node="9" tabindex="0" role="button" aria-label="Radio 10">
+                  <circle class="target" cx="285" cy="348" r="44"></circle>
+                  <circle cx="285" cy="348" r="24"></circle>
+                  <text x="285" y="358">A</text>
+                </g>
+                <g class="node orange" data-node="10" tabindex="0" role="button" aria-label="Radio 11">
+                  <circle class="target" cx="415" cy="348" r="44"></circle>
+                  <circle cx="415" cy="348" r="24"></circle>
+                  <text x="415" y="358">B</text>
+                </g>
+                <circle class="packet off" r="11"></circle>
+              </svg>
+              <p class="hops" aria-live="polite">A ne peut pas joindre B</p>
+              <p>Chaque radio ne connaît que son parent : les paquets ne peuvent que monter. C’est parfait pour des capteurs qui envoient à la racine, mais A ne peut rien envoyer à une radio située ailleurs dans l’arbre.</p>
+              <p class="term">Dans RPL : no downward routes</p>
+            </div>
+            <div data-mode="root">
+              <h3>2. La racine retient tout</h3>
+              <svg class="network" viewBox="82 8 536 372" role="group" aria-label="2. La racine retient tout">
+                <path class="branch plain" pathLength="1" d="M185 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M350 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M515 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M110 248L185 148"></path>
+                <path class="branch plain" pathLength="1" d="M285 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M415 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M590 248L515 148"></path>
+                <path class="branch plain" pathLength="1" d="M110 348L110 248"></path>
+                <path class="branch plain" pathLength="1" d="M285 348L285 248"></path>
+                <path class="branch plain" pathLength="1" d="M415 348L415 248"></path>
+                <path class="leg pink" d="M285 348L285 248M285 248L350 148M345 148L345 48"></path>
+                <path class="leg orange" d="M355 48L355 148M350 148L415 248M415 248L415 348"></path>
+                <g class="node yellow" data-node="0">
+                  <circle class="target" cx="350" cy="48" r="44"></circle>
+                  <circle cx="350" cy="48" r="24"></circle>
+                  <text x="350" y="58"></text>
+                </g>
+                <g class="node plain" data-node="1">
+                  <circle class="target" cx="185" cy="148" r="44"></circle>
+                  <circle cx="185" cy="148" r="24"></circle>
+                  <text x="185" y="158"></text>
+                </g>
+                <g class="node plain" data-node="2">
+                  <circle class="target" cx="350" cy="148" r="44"></circle>
+                  <circle cx="350" cy="148" r="24"></circle>
+                  <text x="350" y="158"></text>
+                </g>
+                <g class="node plain" data-node="3">
+                  <circle class="target" cx="515" cy="148" r="44"></circle>
+                  <circle cx="515" cy="148" r="24"></circle>
+                  <text x="515" y="158"></text>
+                </g>
+                <g class="node plain" data-node="4">
+                  <circle class="target" cx="110" cy="248" r="44"></circle>
+                  <circle cx="110" cy="248" r="24"></circle>
+                  <text x="110" y="258"></text>
+                </g>
+                <g class="node plain" data-node="5">
+                  <circle class="target" cx="285" cy="248" r="44"></circle>
+                  <circle cx="285" cy="248" r="24"></circle>
+                  <text x="285" y="258"></text>
+                </g>
+                <g class="node plain" data-node="6">
+                  <circle class="target" cx="415" cy="248" r="44"></circle>
+                  <circle cx="415" cy="248" r="24"></circle>
+                  <text x="415" y="258"></text>
+                </g>
+                <g class="node plain" data-node="7">
+                  <circle class="target" cx="590" cy="248" r="44"></circle>
+                  <circle cx="590" cy="248" r="24"></circle>
+                  <text x="590" y="258"></text>
+                </g>
+                <g class="node plain" data-node="8">
+                  <circle class="target" cx="110" cy="348" r="44"></circle>
+                  <circle cx="110" cy="348" r="24"></circle>
+                  <text x="110" y="358"></text>
+                </g>
+                <g class="node pink" data-node="9">
+                  <circle class="target" cx="285" cy="348" r="44"></circle>
+                  <circle cx="285" cy="348" r="24"></circle>
+                  <text x="285" y="358">A</text>
+                </g>
+                <g class="node orange" data-node="10">
+                  <circle class="target" cx="415" cy="348" r="44"></circle>
+                  <circle cx="415" cy="348" r="24"></circle>
+                  <text x="415" y="358">B</text>
+                </g>
+                <circle class="packet off" r="11"></circle>
+              </svg>
+              <p class="hops">6 sauts</p>
+              <p>Chaque radio dit à la racine qui est son parent. Un paquet monte d’abord jusqu’en haut. La racine cherche le chemin vers le bas et l’écrit dans le paquet. Les autres radios n’ont pas besoin de mémoire pour cela, mais le chemin est long.</p>
+              <p class="term">Dans RPL : non-storing mode</p>
+            </div>
+            <div data-mode="nodes">
+              <h3>3. Tout le monde retient</h3>
+              <svg class="network" viewBox="82 8 536 372" role="group" aria-label="3. Tout le monde retient">
+                <path class="branch plain" pathLength="1" d="M185 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M350 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M515 148L350 48"></path>
+                <path class="branch plain" pathLength="1" d="M110 248L185 148"></path>
+                <path class="branch plain" pathLength="1" d="M285 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M415 248L350 148"></path>
+                <path class="branch plain" pathLength="1" d="M590 248L515 148"></path>
+                <path class="branch plain" pathLength="1" d="M110 348L110 248"></path>
+                <path class="branch plain" pathLength="1" d="M285 348L285 248"></path>
+                <path class="branch plain" pathLength="1" d="M415 348L415 248"></path>
+                <path class="leg pink" d="M285 348L285 248M285 248L350 148"></path>
+                <path class="leg orange" d="M350 148L415 248M415 248L415 348"></path>
+                <g class="node yellow" data-node="0">
+                  <circle class="target" cx="350" cy="48" r="44"></circle>
+                  <circle cx="350" cy="48" r="24"></circle>
+                  <text x="350" y="58"></text>
+                </g>
+                <g class="node plain" data-node="1">
+                  <circle class="target" cx="185" cy="148" r="44"></circle>
+                  <circle cx="185" cy="148" r="24"></circle>
+                  <text x="185" y="158"></text>
+                </g>
+                <g class="node plain" data-node="2">
+                  <circle class="target" cx="350" cy="148" r="44"></circle>
+                  <circle cx="350" cy="148" r="24"></circle>
+                  <text x="350" y="158"></text>
+                </g>
+                <g class="node plain" data-node="3">
+                  <circle class="target" cx="515" cy="148" r="44"></circle>
+                  <circle cx="515" cy="148" r="24"></circle>
+                  <text x="515" y="158"></text>
+                </g>
+                <g class="node plain" data-node="4">
+                  <circle class="target" cx="110" cy="248" r="44"></circle>
+                  <circle cx="110" cy="248" r="24"></circle>
+                  <text x="110" y="258"></text>
+                </g>
+                <g class="node plain" data-node="5">
+                  <circle class="target" cx="285" cy="248" r="44"></circle>
+                  <circle cx="285" cy="248" r="24"></circle>
+                  <text x="285" y="258"></text>
+                </g>
+                <g class="node plain" data-node="6">
+                  <circle class="target" cx="415" cy="248" r="44"></circle>
+                  <circle cx="415" cy="248" r="24"></circle>
+                  <text x="415" y="258"></text>
+                </g>
+                <g class="node plain" data-node="7">
+                  <circle class="target" cx="590" cy="248" r="44"></circle>
+                  <circle cx="590" cy="248" r="24"></circle>
+                  <text x="590" y="258"></text>
+                </g>
+                <g class="node plain" data-node="8">
+                  <circle class="target" cx="110" cy="348" r="44"></circle>
+                  <circle cx="110" cy="348" r="24"></circle>
+                  <text x="110" y="358"></text>
+                </g>
+                <g class="node pink" data-node="9">
+                  <circle class="target" cx="285" cy="348" r="44"></circle>
+                  <circle cx="285" cy="348" r="24"></circle>
+                  <text x="285" y="358">A</text>
+                </g>
+                <g class="node orange" data-node="10">
+                  <circle class="target" cx="415" cy="348" r="44"></circle>
+                  <circle cx="415" cy="348" r="24"></circle>
+                  <text x="415" y="358">B</text>
+                </g>
+                <circle class="packet off" r="11"></circle>
+              </svg>
+              <p class="hops">4 sauts</p>
+              <p>Chaque radio retient quelles radios se trouvent en dessous d’elle. Le paquet monte jusqu’à une radio qui a B en dessous d’elle, et y fait demi-tour. Le chemin est plus court, mais chaque radio a besoin de mémoire.</p>
+              <p class="term">Dans RPL : storing mode</p>
+            </div>
+          </div>
+          <ul class="legend">
+            <li class="pink"><i></i> vers le haut, au parent</li>
+            <li class="orange"><i></i> vers le bas, à B</li>
+            <li class="yellow"><i></i> racine</li>
+          </ul>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <div>
+            <h2>Ce qu’elles se disent</h2>
+            <p>Tout ce qui précède se fait avec quatre types de messages. Voici leurs noms dans RPL.</p>
+            <p class="note"><a href="/fr/6lowpan-ghc/">Comment nous avons réduit ces messages</a></p>
+          </div>
+          <ul class="steps">
+            <li><span class="years">DIO</span><span>« Je suis à telle distance de la racine. » L’annonce qui construit l’arbre, envoyée à toutes les radios à portée.</span></li>
+            <li><span class="years">DIS</span><span>« Il y a quelqu’un ? » Une nouvelle radio n’attend pas un DIO, elle le demande : à toutes les radios à portée, ou à une seule qu’elle connaît.</span></li>
+            <li><span class="years">DAO</span><span>« On peut me joindre par ici. » Il monte, pour que les paquets trouvent le chemin vers le bas.</span></li>
+            <li><span class="years">DAO-ACK</span><span>« C’est noté. » La réponse à un DAO.</span></li>
+          </ul>
+        </div>
+        <div class="wrap">
+          <details class="deeper">
+            <summary>Pour les curieux : un vrai DIO, octet par octet</summary>
+            <div>
+              <p>Ces 92 octets disent à une radio tout ce qu’il faut pour rejoindre le réseau. La distance jusqu’à la racine s’appelle le rang. C’est un nombre, pas un nombre de sauts : la racine a 256, et avec les réglages par défaut chaque saut ajoute 768.</p>
+              <div class="fields">
+                <div class="field-row green"><b>Type de message</b>
+                  <div class="bytes"><i>9b</i><i>01</i><i>7a</i><i>5f</i>
+                  </div>
+                  <p>Un message RPL (9b) de type DIO (01), et une somme de contrôle.</p>
+                </div>
+                <div class="field-row green"><b>Réseau et version</b>
+                  <div class="bytes"><i>00</i><i>f0</i>
+                  </div>
+                  <p>Réseau 0, version 240 de l’arbre.</p>
+                </div>
+                <div class="field-row pink"><b>Rang</b>
+                  <div class="bytes"><i>01</i><i>00</i>
+                  </div>
+                  <p>256 : c’est donc la racine qui a envoyé ce message.</p>
+                </div>
+                <div class="field-row green"><b>Façon de router</b>
+                  <div class="bytes"><i>88</i>
+                  </div>
+                  <p>Non-storing : la racine retient tout.</p>
+                </div>
+                <div class="field-row green"><b>Compteur</b>
+                  <div class="bytes"><i>00</i><i>00</i><i>00</i>
+                  </div>
+                  <p>Augmente quand les nœuds doivent renvoyer leurs DAO. Deux octets ne sont pas utilisés.</p>
+                </div>
+                <div class="field-row green"><b>Nom de l’arbre</b>
+                  <div class="bytes"><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>ff</i><i>fe</i><i>00</i><i>fa</i><i>ce</i>
+                  </div>
+                  <p>Une adresse IPv6 de la racine.</p>
+                </div>
+                <div class="field-row green"><b>Réglages</b>
+                  <div class="bytes"><i>04</i><i>0e</i><i>00</i><i>14</i><i>09</i><i>ff</i><i>00</i><i>00</i><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i>
+                  </div>
+                  <p>Les règles pour tous les nœuds, comme la pause la plus courte entre les messages (09 : 512 ms) et le pas du rang (01 00 : 256).</p>
+                </div>
+                <div class="field-row green"><b>Adresse de l’expéditeur</b>
+                  <div class="bytes"><i>08</i><i>1e</i><i>80</i><i>20</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>00</i><i>00</i><i>00</i><i>00</i><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>ff</i><i>fe</i><i>00</i><i>fa</i><i>ce</i>
+                  </div>
+                  <p>L’adresse complète du nœud qui a envoyé le message, valable sans limite.</p>
+                </div>
+                <div class="field-row green"><b>Route</b>
+                  <div class="bytes"><i>03</i><i>0e</i><i>40</i><i>00</i><i>ff</i><i>ff</i><i>ff</i><i>ff</i><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i>
+                  </div>
+                  <p>Les adresses qui commencent par 2002:db8 sont joignables par ici.</p>
+                </div>
+              </div>
+              <p class="note">D’après une capture faite lors d’un test entre implémentations, imprimée comme figure 9 dans le
+                <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>, qui le réduit à 52 octets.
+                <a href="/fr/6lowpan-ghc/">Comment cela fonctionne</a>
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>À quelle fréquence parler ?</h2>
+          <p>Une radio doit répéter son DIO de temps en temps, car des radios arrivent et disparaissent. Si elle le répète souvent, la batterie se vide. Si elle le répète rarement, les autres mettent longtemps à remarquer un changement.</p>
+          <p>La pause double donc chaque fois, tant que rien ne se passe. Dès que quelque chose change, les pauses redeviennent courtes. Cela s’appelle Trickle.</p>
+          <div class="clock">
+            <ol class="trickle explained">
+              <li class="pink" style="--size:8" data-part="interval-0" data-title="Intervalle de 8 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 8 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:70"></i><span class="length">8</span>
+              </li>
+              <li class="pink" style="--size:16" data-part="interval-1" data-title="Intervalle de 16 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 16 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:86"></i><span class="length">16</span>
+              </li>
+              <li class="pink" style="--size:32" data-part="interval-2" data-title="Intervalle de 32 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 32 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:61"></i><span class="length">32<span class="wide"> ms</span></span>
+              </li>
+              <li class="pink" style="--size:64" data-part="interval-3" data-title="Intervalle de 64 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 64 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:78"></i><span class="length">64<span> ms</span></span>
+              </li>
+              <li class="pink" style="--size:128" data-part="interval-4" data-title="Intervalle de 128 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 128 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:66"></i><span class="length">128<span> ms</span></span>
+              </li>
+              <li class="pink reset" style="--size:8" data-part="interval-5" data-title="Intervalle de 8 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 8 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:80"></i><b>quelque chose change</b><span class="length">8</span>
+              </li>
+              <li class="pink" style="--size:16" data-part="interval-6" data-title="Intervalle de 16 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 16 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:58"></i><span class="length">16</span>
+              </li>
+              <li class="pink" style="--size:32" data-part="interval-7" data-title="Intervalle de 32 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 32 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:90"></i><span class="length">32<span class="wide"> ms</span></span>
+              </li>
+              <li class="pink" style="--size:64" data-part="interval-8" data-title="Intervalle de 64 ms" data-tip="Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose." tabindex="0" role="img" aria-label="Intervalle de 64 ms. Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose."><i style="--at:72"></i><span class="length">64<span> ms</span></span>
+              </li>
+            </ol>
+            <p class="time" aria-hidden="true">temps</p>
+          </div>
+          <ul class="legend">
+            <li><i class="dot"></i> la radio envoie son DIO</li>
+            <li class="pink pale"><i></i> écoute seulement</li>
+            <li class="pink"><i></i> peut parler, à un moment choisi au hasard</li>
+          </ul>
+          <p class="note">Avec les valeurs par défaut du RFC 6550, la première pause dure 8 millisecondes et la plus longue 2,3 heures. Un premier jour calme, cela fait environ 30 messages. La position des points est un exemple.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <div>
+            <h2>Ce que j’ai ajouté à smoltcp</h2>
+            <p>Ces éléments font partie de smoltcp. La partie qui en fait un réseau complet, pas encore : elle se trouve dans une pull request à l’état de brouillon, toujours ouverte. Elle contient les trois façons de router des dessins ci-dessus, et une de plus avec multicast. Ses tests tournent sur des réseaux simulés.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <time class="years" datetime="2023-04">avr. 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/766">Lire et écrire les messages RPL</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-04">avr. 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/767">L’option RPL dans les paquets de données, qui aide à détecter les boucles</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-05">mai 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/772">Des compteurs de séquence qui supportent un redémarrage</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-05">mai 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/773">Le minuteur Trickle</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-05">mai 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/777">Le calcul des rangs</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-06">juin 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/790">La table de qui se trouve sous qui</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-06">juin 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/798">Le choix d’un parent</a>
+            </li>
+            <li><span class="years">Ouverte</span><a href="https://github.com/smoltcp-rs/smoltcp/pull/869">RPL avec tous les modes de fonctionnement</a></li>
+          </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>En savoir plus</h2>
+          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/pull/869">Ouvrir la pull request</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/iface/rpl">Lire le code RPL de smoltcp</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <h2>Références</h2>
+          <ol class="references">
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6550" lang="en">RPL: IPv6 Routing Protocol for Low-Power and Lossy Networks</a><span>RFC 6550, 2012</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6552" lang="en">Objective Function Zero for the Routing Protocol for Low-Power and Lossy Networks (RPL)</a><span>RFC 6552, 2012</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6206" lang="en">The Trickle Algorithm</a><span>RFC 6206, 2011</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc7400" lang="en">6LoWPAN-GHC: Generic Header Compression for IPv6 over Low-Power Wireless Personal Area Networks (6LoWPANs)</a><span>RFC 7400, 2014</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <script src="/script.js"></script>
+    <script>
+      try {
+        const referrer = sessionStorage.getItem('referrer');
+        sessionStorage.removeItem('referrer');
+        if (referrer) window.goatcounter = { referrer };
+      } catch {}
+    </script>
+    <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/tips.js"></script>
+    <script src="/steps.js"></script>
+  </body>
+</html>

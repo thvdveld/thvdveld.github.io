@@ -1,15 +1,11 @@
 //-
   One template, three pages: / (English), /nl/ and /fr/. Build them with ./build.sh
-  t('English', 'Dutch', 'French') picks the text. Paper and thesis titles are not translated.
+  Paper and thesis titles are not translated.
 
   Colours (see styles.sass): orange = embedded, pink = networking, purple = security.
--
-  const languages = ['en', 'nl', 'fr'];
-  const page = languages.includes(locals.lang) ? locals.lang : 'en';
-  const t = (...texts) => texts[languages.indexOf(page)];
+include common.pug
 
-  const site = 'https://thvdveld.be';
-  const path = lang => lang === 'en' ? '/' : `/${lang}/`;
+-
   const title = t(
     'Thibaut Vandervelden, embedded software engineer in avionics',
     'Thibaut Vandervelden, embedded engineer in de luchtvaart',
@@ -112,15 +108,14 @@
   ];
 
   // Structured data for search engines. Only facts that are also on the page.
-  const me = { '@id': `${site}/#person` };
   const university = { '@type': 'CollegeOrUniversity', name: 'Vrije Universiteit Brussel', url: 'https://www.vub.be/' };
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'ProfilePage',
-        '@id': `${site}${path(page)}#page`,
-        url: `${site}${path(page)}`,
+        '@id': `${site}${home(page)}#page`,
+        url: `${site}${home(page)}`,
         name: title,
         description,
         inLanguage: page,
@@ -158,9 +153,6 @@
     ],
   };
 
-mixin text(value)
-  span&attributes(attributes)= Array.isArray(value) ? t(...value) : value
-
 mixin chevron
   svg(viewBox="0 0 24 24" aria-hidden="true")
     path(d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5")
@@ -176,35 +168,29 @@ mixin row(colour, kind, name, status)
     .details
       block
 
-doctype html
+//- The small drawing on the card of an article, 320 by 150
+mixin cover(name)
+  svg(viewBox="0 0 320 150" aria-hidden="true")
+    if name === '6lowpan'
+      //- The bytes of a frame, before and after: radio, IPv6, UDP and data
+      each parts, row in [[23, 41, 8, 55], [23, 2, 7, 95]]
+        each size, i in parts
+          - const x = parts.slice(0, i).reduce((a, b) => a + b, 0) * 320 / 127;
+          rect(class=i === 3 ? 'light' : '' x=x + 1 y=row * 80 + 5 width=size * 320 / 127 - 2 height="60" rx="3")
+    else if name === '6lowpan-ghc'
+      //- 50 bytes become 27
+      each count, side in [50, 27]
+        - for (let i = 0; i < count; i++)
+          rect(x=side * 186 + i % 5 * 27 + 1 y=Math.floor(i / 5) * 15 + 1 width="24" height="12" rx="2")
+      path(d="M147 75h26m-9 -9l9 9l-9 9")
+    else
+      //- A tree of radios
+      path(d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130")
+      each at in [[160, 24, 17], [70, 78, 13], [160, 78, 13], [250, 78, 13], [30, 130, 13], [120, 130, 13], [200, 130, 13], [290, 130, 13]]
+        circle(class=at[1] === 24 ? '' : 'light' cx=at[0] cy=at[1] r=at[2])
+
 html(lang=page)
-  head
-    meta(charset="UTF-8")
-    title= title
-    meta(name="viewport" content="width=device-width, initial-scale=1.0")
-    meta(name="theme-color" content="#ffffff")
-    meta(name="description" content=description)
-    link(rel="icon" href="/favicon.ico" sizes="48x48")
-    link(rel="icon" href="/favicon.svg" type="image/svg+xml")
-    link(rel="apple-touch-icon" href="/apple-touch-icon.png")
-    link(rel="canonical" href=site + path(page))
-    each lang in languages
-      link(rel="alternate" hreflang=lang href=site + path(lang))
-    link(rel="alternate" hreflang="x-default" href=site + "/")
-    meta(property="og:type" content="profile")
-    meta(property="og:site_name" content="thvdveld.be")
-    meta(property="og:title" content=title)
-    meta(property="og:description" content=description)
-    meta(property="og:url" content=site + path(page))
-    meta(property="og:locale" content=t('en_GB', 'nl_BE', 'fr_BE'))
-    meta(property="og:image" content=site + "/assets/social.png")
-    meta(property="og:image:width" content="1200")
-    meta(property="og:image:height" content="630")
-    meta(property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be")
-    meta(name="twitter:card" content="summary_large_image")
-    script(type="application/ld+json")!= JSON.stringify(structuredData).replace(/</g, '\u003c')
-    link(rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin)
-    link(rel="stylesheet" href="/styles.css")
+  +head(title, description, home, 'profile', structuredData)
     if page === 'en'
       //- Send a new visitor to their own language, but never someone who just picked English on this site
       script.
@@ -219,35 +205,9 @@ html(lang=page)
             location.replace(`/${lang}/${location.search}${location.hash}`);
           }
         }
-    //- Choose the theme before the first paint
-    script.
-      {
-        let saved = null;
-        try { saved = localStorage.getItem('theme'); } catch {}
-        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      }
 
   body
-    header.wrap
-      span thvdveld.be
-      nav
-        a(href="#work")= t('Work', 'Werk', 'Parcours')
-        a(href="#publications")= t('Publications', 'Publicaties', 'Publications')
-        a(href="#education")= t('Education', 'Opleiding', 'Formation')
-        a(href="#skills")= t('Skills', 'Vaardigheden', 'Compétences')
-        a(href="#contact") Contact
-      .controls
-        .languages(role="group" aria-label=t('Language', 'Taal', 'Langue'))
-          a(href=path('nl') hreflang="nl" lang="nl" aria-label="NL, Nederlands" aria-current=page === 'nl' && 'page') NL
-          a(href=path('en') hreflang="en" lang="en" aria-label="EN, English" aria-current=page === 'en' && 'page') EN
-          a(href=path('fr') hreflang="fr" lang="fr" aria-label="FR, Français" aria-current=page === 'fr' && 'page') FR
-        button.theme(type="button" aria-label=t('Dark version', 'Donkere versie', 'Version sombre'))
-          svg(viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true")
-            circle.sun(cx="12" cy="12" r="4.2")
-            path.sun(d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4")
-            path.moon(stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z")
-
+    +header(home, '')
     main
       .hero.wrap
         h1= t('Hi, I’m Thibaut Vandervelden.', 'Hi, ik ben Thibaut Vandervelden.', 'Bonjour, je suis Thibaut Vandervelden.')
@@ -267,6 +227,9 @@ html(lang=page)
 
         +row('pink', 'Open source', 'smoltcp', ['Maintainer, inactive', 'Maintainer, inactief', 'Mainteneur, inactif'])
           p= t('A TCP/IP stack in Rust for embedded systems. I designed IPv4 fragmentation and reassembly, 6LoWPAN, and IPv6 improvements. I am still a maintainer, but not active at the moment.', 'Een TCP/IP-stack in Rust voor embedded systemen. Ik ontwierp de IPv4-fragmentatie en -reassemblage, 6LoWPAN en verbeteringen aan IPv6. Ik ben nog altijd maintainer, maar op dit moment niet actief.', 'Une pile TCP/IP en Rust pour systèmes embarqués. J’ai conçu la fragmentation et le réassemblage IPv4, 6LoWPAN et des améliorations d’IPv6. Je suis toujours mainteneur, mais pas actif en ce moment.')
+          a(href=home(page) + '6lowpan/')= t('How 6LoWPAN works', 'Hoe 6LoWPAN werkt', 'Comment fonctionne 6LoWPAN')
+          a(href=home(page) + '6lowpan-ghc/')= t('How 6LoWPAN-GHC works', 'Hoe 6LoWPAN-GHC werkt', 'Comment fonctionne 6LoWPAN-GHC')
+          a(href=home(page) + 'rpl/')= t('How RPL works', 'Hoe RPL werkt', 'Comment fonctionne RPL')
           a(href="https://github.com/smoltcp-rs/smoltcp")= t('See the code', 'Bekijk de code', 'Voir le code')
 
         +row('blue', ['Side projects', 'Eigen projecten', 'Projets perso'], 'dot15d4, cc2538-hal', ['Started by me', 'Door mij gestart', 'Lancés par moi'])
@@ -294,6 +257,16 @@ html(lang=page)
             span= t('In 2020, I also helped with the control screen of an', 'In 2020 hielp ik ook mee aan het bedieningsscherm van een', 'En 2020, j’ai aussi aidé à créer l’écran de commande d’un')
             |
             | #[a(href="https://github.com/beademingstoestel/OpenSource_ventilator_lungs")= t('open-source ventilator', 'opensourcebeademingstoestel', 'respirateur open source')].
+
+      section#blog
+        .wrap
+          h2 Blog
+          ul.posts
+            each topic in topics
+              li(class=topic[6])
+                +cover(topic[0])
+                h3: a(href=`${home(page)}${topic[0]}/`)= topic[1]
+                p= topic[5]
 
       section#publications
         .timeline-head.wrap
@@ -367,12 +340,5 @@ html(lang=page)
             each profile in profiles
               a(href=profile[1])= profile[0]
 
-    script(src="/script.js")
-    //- Visitor counts, without cookies: https://thvdveld.goatcounter.com
-    script.
-      try {
-        const referrer = sessionStorage.getItem('referrer');
-        sessionStorage.removeItem('referrer');
-        if (referrer) window.goatcounter = { referrer };
-      } catch {}
-    script(data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js")
+    +scripts
+    script(src="/home.js")

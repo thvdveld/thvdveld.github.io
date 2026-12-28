@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>6LoWPAN-GHC in Rust: Generic Header Compression</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="canonical" href="https://thvdveld.be/6lowpan-ghc/">
+    <link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan-ghc/">
+    <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/">
+    <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/">
+    <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="thvdveld.be">
+    <meta property="og:title" content="6LoWPAN-GHC in Rust: Generic Header Compression">
+    <meta property="og:description" content="How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.">
+    <meta property="og:url" content="https://thvdveld.be/6lowpan-ghc/">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/6lowpan-ghc/#article","url":"https://thvdveld.be/6lowpan-ghc/","headline":"6LoWPAN-GHC in Rust: Generic Header Compression","description":"How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.","inLanguage":"en","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","6LoWPAN","RPL","Rust"]}</script>
+    <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <script>
+      {
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      }
+      
+      
+    </script>
+  </head>
+  <body>
+    <header class="wrap"><a class="home" href="/">thvdveld.be</a>
+      <nav><a href="/#work">Work</a>
+        <details class="menu">
+          <summary>Blog
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ul>
+            <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
+            <li><a href="/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
+            <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
+          </ul>
+        </details><a href="/#publications">Publications</a><a href="/#education">Education</a><a href="/#skills">Skills</a><a href="/#contact">Contact</a>
+      </nav>
+      <div class="controls">
+        <div class="languages" role="group" aria-label="Language"><a href="/nl/6lowpan-ghc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/6lowpan-ghc/" hreflang="en" lang="en" aria-label="EN, English" aria-current="page">EN</a><a href="/fr/6lowpan-ghc/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
+        <button class="theme" type="button" aria-label="Dark version">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle class="sun" cx="12" cy="12" r="4.2"></circle>
+            <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+            <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="article">
+      <section class="hero wrap">
+        <h1>6LoWPAN-GHC: shorter packets of any kind</h1>
+        <p class="lead">Small radios should send as little as possible. 6LoWPAN already shortens the IPv6 and UDP headers. Generic Header Compression (GHC) also shortens what comes after them. With Diana Deac I built it in Rust, on top of smoltcp, and measured when it pays off.</p>
+      </section>
+      <section class="wrap">
+        <h2>Why something generic?</h2>
+        <p>6LoWPAN knows every field of an IPv6 header, so it knows what it can leave out. For what comes after the headers it has no such rules, and writing them for every protocol would never end.</p>
+        <p>GHC does not need to know the protocol. It only looks at the bytes, and uses three tricks that work for almost any packet.</p>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Three tricks</h2>
+          <p>Each trick puts a code in the packet, shown with a dark border. The standard lists what every code means, so the receiver can undo it.</p>
+          <ol class="tricks">
+            <li class="blue">
+              <div>
+                <h3>Zeros</h3>
+                <p>A row of zeros becomes one code, from 80 to 8f. The last digit plus 2 is how many there are: 87 stands for 9 zeros.</p>
+              </div>
+              <div class="swap">
+                <div class="bytes"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i>
+                </div><span class="becomes">9 bytes, sent as</span>
+                <div class="bytes"><i class="code-byte">87</i>
+                </div>
+              </div>
+            </li>
+            <li class="pink">
+              <div>
+                <h3>Something the receiver already has</h3>
+                <p>An address that comes back becomes a code, from a0 to ff. It says how far to go back, and how many bytes to take from there.</p>
+              </div>
+              <div class="swap">
+                <div class="bytes"><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>ff</i><i>fe</i><i>00</i><i>33</i><i>44</i>
+                </div><span class="becomes">16 bytes, sent as</span>
+                <div class="bytes"><i class="code-byte">b5</i><i class="code-byte">f4</i>
+                </div>
+              </div>
+            </li>
+            <li class="green">
+              <div>
+                <h3>Everything else</h3>
+                <p>New bytes are sent as they are, after a code from 00 to 5f. The code is how many bytes follow: here 08, so 8 bytes.</p>
+              </div>
+              <div class="swap">
+                <div class="bytes"><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i>
+                </div><span class="becomes">8 bytes, sent as</span>
+                <div class="bytes"><i class="code-byte">08</i><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>A real packet</h2>
+          <p>This is a message of the routing protocol
+            <a href="/rpl/">RPL</a>, the example in
+            <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>. The tricks bring it from 50 bytes to 27.
+          </p>
+          <svg class="drawing explained across" viewBox="0 0 1200 322" role="group" aria-label="50 bytes become 27">
+            <g data-part="copy-1" data-title="Copy 12 bytes" data-tip="The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet." tabindex="0" role="img" aria-label="Copy 12 bytes. The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet.">
+              <path class="band green" d="M0 108C0 161 276 161 276 214L586 214C586 161 286 161 286 108Z"></path>
+              <rect class="green" rx="3" x="0" y="36" width="286" height="72"></rect>
+              <text class="on-green" x="143" y="79" text-anchor="middle">
+                <tspan class="count">12</tspan> copied
+              </text>
+              <rect class="green" rx="3" x="276" y="214" width="310" height="72"></rect>
+              <text class="on-green" x="431" y="257" text-anchor="middle">
+                <tspan class="count">13</tspan> copied
+              </text>
+            </g>
+            <g data-part="from" data-title="Repeat 16 bytes" data-tip="Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had." tabindex="0" role="img" aria-label="Repeat 16 bytes. Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had.">
+              <path class="band pink" d="M288 108C288 161 588 161 588 214L634 214C634 161 670 161 670 108Z"></path>
+              <rect class="pink" rx="3" x="288" y="36" width="382" height="72"></rect>
+              <text class="on-pink" x="479" y="79" text-anchor="middle">
+                <tspan class="count">16</tspan> repeated
+              </text>
+              <rect class="pink" rx="3" x="588" y="214" width="46" height="72"></rect>
+              <text class="on-pink" x="611" y="257" text-anchor="middle">
+                <tspan class="count">2</tspan> 
+              </text>
+            </g>
+            <g data-part="copy-2" data-title="Copy 8 bytes" data-tip="The 8 bytes after the code are new again." tabindex="0" role="img" aria-label="Copy 8 bytes. The 8 bytes after the code are new again.">
+              <path class="band green" d="M672 108C672 161 636 161 636 214L850 214C850 161 862 161 862 108Z"></path>
+              <rect class="green" rx="3" x="672" y="36" width="190" height="72"></rect>
+              <text class="on-green" x="767" y="79" text-anchor="middle">
+                <tspan class="count">8</tspan> copied
+              </text>
+              <rect class="green" rx="3" x="636" y="214" width="214" height="72"></rect>
+              <text class="on-green" x="743" y="257" text-anchor="middle">
+                <tspan class="count">9</tspan> copied
+              </text>
+            </g>
+            <g data-part="zeros" data-title="Write 9 zeros" data-tip="The last digit of 87 plus 2: 7 + 2 = 9." tabindex="0" role="img" aria-label="Write 9 zeros. The last digit of 87 plus 2: 7 + 2 = 9.">
+              <path class="band blue" d="M864 108C864 161 852 161 852 214L874 214C874 161 1078 161 1078 108Z"></path>
+              <rect class="blue" rx="3" x="864" y="36" width="214" height="72"></rect>
+              <text class="on-blue" x="971" y="79" text-anchor="middle">
+                <tspan class="count">9</tspan> zeros
+              </text>
+              <rect class="blue" rx="3" x="852" y="214" width="22" height="72"></rect>
+              <text class="on-blue" x="863" y="257" text-anchor="middle">
+                <tspan class="count">1</tspan> 
+              </text>
+            </g>
+            <g data-part="to" data-title="Repeat 5 bytes" data-tip="Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete." tabindex="0" role="img" aria-label="Repeat 5 bytes. Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete.">
+              <path class="band pink" d="M1080 108C1080 161 876 161 876 214L922 214C922 161 1198 161 1198 108Z"></path>
+              <rect class="pink" rx="3" x="1080" y="36" width="118" height="72"></rect>
+              <text class="on-pink" x="1139" y="79" text-anchor="middle">
+                <tspan class="count">5</tspan> repeated
+              </text>
+              <rect class="pink" rx="3" x="876" y="214" width="46" height="72"></rect>
+              <text class="on-pink" x="899" y="257" text-anchor="middle">
+                <tspan class="count">2</tspan> 
+              </text>
+            </g>
+            <text class="title" x="0" y="22">Original, 50 bytes</text>
+            <text class="title" x="276" y="314">Compressed, 27 bytes</text>
+          </svg>
+          <svg class="drawing explained down" viewBox="0 0 335 505" role="group" aria-label="50 bytes become 27">
+            <g data-part="copy-1" data-title="Copy 12 bytes" data-tip="The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet." tabindex="0" role="img" aria-label="Copy 12 bytes. The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet.">
+              <path class="band green" d="M108 30C157 30 157 138.1 206 138.1L206 258.3C157 258.3 157 140.8 108 140.8Z"></path>
+              <rect class="green" rx="3" x="0" y="30" width="108" height="110.8"></rect>
+              <text class="on-green" x="54" y="90.4" text-anchor="middle">
+                <tspan class="count">12</tspan> copied
+              </text>
+              <rect class="green" rx="3" x="206" y="138.1" width="108" height="120.2"></rect>
+              <text class="on-green" x="260" y="203.2" text-anchor="middle">
+                <tspan class="count">13</tspan> copied
+              </text>
+            </g>
+            <g data-part="from" data-title="Repeat 16 bytes" data-tip="Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had." tabindex="0" role="img" aria-label="Repeat 16 bytes. Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had.">
+              <path class="band pink" d="M108 142.8C157 142.8 157 260.3 206 260.3L206 277.1C157 277.1 157 291.2 108 291.2Z"></path>
+              <rect class="pink" rx="3" x="0" y="142.8" width="108" height="148.4"></rect>
+              <text class="on-pink" x="54" y="222" text-anchor="middle">
+                <tspan class="count">16</tspan> repeated
+              </text>
+              <rect class="pink" rx="3" x="206" y="260.3" width="108" height="16.8"></rect>
+              <text x="321" y="273.7">2</text>
+            </g>
+            <g data-part="copy-2" data-title="Copy 8 bytes" data-tip="The 8 bytes after the code are new again." tabindex="0" role="img" aria-label="Copy 8 bytes. The 8 bytes after the code are new again.">
+              <path class="band green" d="M108 293.2C157 293.2 157 279.1 206 279.1L206 361.7C157 361.7 157 366.4 108 366.4Z"></path>
+              <rect class="green" rx="3" x="0" y="293.2" width="108" height="73.2"></rect>
+              <text class="on-green" x="54" y="334.8" text-anchor="middle">
+                <tspan class="count">8</tspan> copied
+              </text>
+              <rect class="green" rx="3" x="206" y="279.1" width="108" height="82.6"></rect>
+              <text class="on-green" x="260" y="325.4" text-anchor="middle">
+                <tspan class="count">9</tspan> copied
+              </text>
+            </g>
+            <g data-part="zeros" data-title="Write 9 zeros" data-tip="The last digit of 87 plus 2: 7 + 2 = 9." tabindex="0" role="img" aria-label="Write 9 zeros. The last digit of 87 plus 2: 7 + 2 = 9.">
+              <path class="band blue" d="M108 368.4C157 368.4 157 363.7 206 363.7L206 371.1C157 371.1 157 451 108 451Z"></path>
+              <rect class="blue" rx="3" x="0" y="368.4" width="108" height="82.6"></rect>
+              <text class="on-blue" x="54" y="414.7" text-anchor="middle">
+                <tspan class="count">9</tspan> zeros
+              </text>
+              <rect class="blue" rx="3" x="206" y="363.7" width="108" height="7.4"></rect>
+              <text x="321" y="372.4">1</text>
+            </g>
+            <g data-part="to" data-title="Repeat 5 bytes" data-tip="Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete." tabindex="0" role="img" aria-label="Repeat 5 bytes. Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete.">
+              <path class="band pink" d="M108 453C157 453 157 373.1 206 373.1L206 389.9C157 389.9 157 498 108 498Z"></path>
+              <rect class="pink" rx="3" x="0" y="453" width="108" height="45"></rect>
+              <text class="on-pink" x="54" y="480.5" text-anchor="middle">
+                <tspan class="count">5</tspan> repeated
+              </text>
+              <rect class="pink" rx="3" x="206" y="373.1" width="108" height="16.8"></rect>
+              <text x="321" y="386.5">2</text>
+            </g>
+            <text class="title" x="0" y="18">Original</text>
+            <text class="title" x="206" y="18">Compressed</text>
+          </svg>
+          <h3>How the receiver unpacks it</h3>
+          <div class="player" data-last="5">
+            <ol class="captions" aria-live="polite">
+              <li data-show="0"><b>Before the first byte</b> 
+The receiver already knows the two addresses, from the IPv6 header, and 16 fixed bytes from RFC 7400. The amber window shows where it is reading.
+              </li>
+              <li data-show="1"><span class="bytes green" aria-hidden="true"><i class="code-byte">0c</i></span><b>1. Copy 12 bytes</b> 
+The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet.
+              </li>
+              <li data-show="2"><span class="bytes pink" aria-hidden="true"><i class="code-byte">b5</i><i class="code-byte">f4</i></span><b>2. Repeat 16 bytes</b> 
+Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had.
+              </li>
+              <li data-show="3"><span class="bytes green" aria-hidden="true"><i class="code-byte">08</i></span><b>3. Copy 8 bytes</b> 
+The 8 bytes after the code are new again.
+              </li>
+              <li data-show="4"><span class="bytes blue" aria-hidden="true"><i class="code-byte">87</i></span><b>4. Write 9 zeros</b> 
+The last digit of 87 plus 2: 7 + 2 = 9.
+              </li>
+              <li data-show="5"><span class="bytes pink" aria-hidden="true"><i class="code-byte">a7</i><i class="code-byte">dd</i></span><b>5. Repeat 5 bytes</b> 
+Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete.
+              </li>
+            </ol>
+            <div class="controls-row" hidden>
+              <button type="button">Previous step</button>
+              <button type="button">Next step</button>
+            </div>
+            <p class="what">What arrives</p>
+            <div class="tape" data-steps="[[1,13],[2,2],[1,9],[1,1],[2,2]]" data-words="byte {n} of 27" data-start="start">
+              <div class="strip bytes"><i class="green code-byte" data-hot="1" data-step="1">0c</i><i class="green" data-hot="1" data-step="1">9b</i><i class="green" data-hot="1" data-step="1">02</i><i class="green" data-hot="1" data-step="1">58</i><i class="green" data-hot="1" data-step="1">7d</i><i class="green" data-hot="1" data-step="1">01</i><i class="green" data-hot="1" data-step="1">80</i><i class="green" data-hot="1" data-step="1">00</i><i class="green" data-hot="1" data-step="1">f1</i><i class="green" data-hot="1" data-step="1">05</i><i class="green" data-hot="1" data-step="1">12</i><i class="green" data-hot="1" data-step="1">00</i><i class="green" data-hot="1" data-step="1">80</i><i class="pink code-byte" data-hot="2" data-step="2">b5</i><i class="pink code-byte" data-hot="2" data-step="2">f4</i><i class="green code-byte" data-hot="3" data-step="3">08</i><i class="green" data-hot="3" data-step="3">06</i><i class="green" data-hot="3" data-step="3">14</i><i class="green" data-hot="3" data-step="3">00</i><i class="green" data-hot="3" data-step="3">80</i><i class="green" data-hot="3" data-step="3">f1</i><i class="green" data-hot="3" data-step="3">00</i><i class="green" data-hot="3" data-step="3">fe</i><i class="green" data-hot="3" data-step="3">80</i><i class="blue code-byte" data-hot="4" data-step="4">87</i><i class="pink code-byte" data-hot="5" data-step="5">a7</i><i class="pink code-byte" data-hot="5" data-step="5">dd</i>
+                <div class="window" aria-hidden="true"><span></span></div>
+              </div>
+            </div>
+            <div class="memory">
+              <p class="what first">Sender’s address</p>
+              <div class="bytes first"><i class="source pink" data-hot="2">20</i><i class="source pink" data-hot="2">02</i><i class="source pink" data-hot="2">0d</i><i class="source pink" data-hot="2">b8</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">ff</i><i class="source pink" data-hot="2">fe</i><i class="source pink" data-hot="2">00</i><i class="source pink" data-hot="2">33</i><i class="source pink" data-hot="2">44</i>
+                <div class="window late" aria-hidden="true" data-show="2" style="--from:0;--size:16"></div>
+              </div>
+              <p class="what">Receiver’s address</p>
+              <div class="bytes"><i class="radio">20</i><i class="radio">02</i><i class="radio">0d</i><i class="radio">b8</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="source pink" data-hot="5">ff</i><i class="source pink" data-hot="5">fe</i><i class="source pink" data-hot="5">00</i><i class="source pink" data-hot="5">11</i><i class="source pink" data-hot="5">22</i>
+                <div class="window late" aria-hidden="true" data-show="5" style="--from:11;--size:5"></div>
+              </div>
+              <p class="what">From RFC 7400</p>
+              <div class="bytes"><i class="radio">16</i><i class="radio">fe</i><i class="radio">fd</i><i class="radio">17</i><i class="radio">fe</i><i class="radio">fd</i><i class="radio">00</i><i class="radio">01</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">00</i><i class="radio">01</i><i class="radio">00</i><i class="radio">00</i>
+              </div>
+              <p class="what first">The packet</p>
+              <div class="bytes first"><i class="green" data-show="1 2 3 4 5" data-hot="1">9b</i><i class="green" data-show="1 2 3 4 5" data-hot="1">02</i><i class="green" data-show="1 2 3 4 5" data-hot="1">58</i><i class="green" data-show="1 2 3 4 5" data-hot="1">7d</i><i class="green" data-show="1 2 3 4 5" data-hot="1">01</i><i class="green" data-show="1 2 3 4 5" data-hot="1">80</i><i class="green" data-show="1 2 3 4 5" data-hot="1">00</i><i class="green" data-show="1 2 3 4 5" data-hot="1">f1</i><i class="green" data-show="1 2 3 4 5" data-hot="1">05</i><i class="green" data-show="1 2 3 4 5" data-hot="1">12</i><i class="green" data-show="1 2 3 4 5" data-hot="1">00</i><i class="green" data-show="1 2 3 4 5" data-hot="1">80</i><i class="pink" data-show="2 3 4 5" data-hot="2">20</i><i class="pink" data-show="2 3 4 5" data-hot="2">02</i><i class="pink" data-show="2 3 4 5" data-hot="2">0d</i><i class="pink" data-show="2 3 4 5" data-hot="2">b8</i>
+                <div class="window writing off" aria-hidden="true"></div>
+              </div>
+              <p class="what"></p>
+              <div class="bytes"><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">ff</i><i class="pink" data-show="2 3 4 5" data-hot="2">fe</i><i class="pink" data-show="2 3 4 5" data-hot="2">00</i><i class="pink" data-show="2 3 4 5" data-hot="2">33</i><i class="pink" data-show="2 3 4 5" data-hot="2">44</i><i class="green" data-show="3 4 5" data-hot="3">06</i><i class="green" data-show="3 4 5" data-hot="3">14</i><i class="green" data-show="3 4 5" data-hot="3">00</i><i class="green" data-show="3 4 5" data-hot="3">80</i>
+                <div class="window writing off" aria-hidden="true"></div>
+              </div>
+              <p class="what"></p>
+              <div class="bytes"><i class="green" data-show="3 4 5" data-hot="3">f1</i><i class="green" data-show="3 4 5" data-hot="3">00</i><i class="green" data-show="3 4 5" data-hot="3">fe</i><i class="green" data-show="3 4 5" data-hot="3">80</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="blue" data-show="4 5" data-hot="4">00</i><i class="pink" data-show="5" data-hot="5">ff</i><i class="pink" data-show="5" data-hot="5">fe</i><i class="pink" data-show="5" data-hot="5">00</i>
+                <div class="window writing off" aria-hidden="true"></div>
+              </div>
+              <p class="what"></p>
+              <div class="bytes"><i class="pink" data-show="5" data-hot="5">11</i><i class="pink" data-show="5" data-hot="5">22</i>
+                <div class="window writing off" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+          <p class="note">The 16 bytes from RFC 7400 are not a formula, but a choice based on experience: the author looked at captured packets, and picked bytes that are useful to repeat. This packet does not use them.</p>
+          <details class="deeper">
+            <summary>For the curious: how b5 f4 says “go back 60, take 16”</summary>
+            <div>
+              <p>The first bits of a byte say what kind of code it is. The others are small numbers, which add up to the length and the distance.</p>
+            </div>
+            <div class="bit-rows">
+              <div class="bits">
+                <p class="value">b5</p>
+                <div class="bit-group pink">
+                  <div class="tiles"><i>1</i><i>0</i><i>1</i>
+                  </div><b>Prepare</b><span>a long or distant repeat follows</span>
+                </div>
+                <div class="bit-group blue">
+                  <div class="tiles"><i>1</i>
+                  </div><b>Length</b><span>1 × 8 more</span>
+                </div>
+                <div class="bit-group orange">
+                  <div class="tiles"><i>0</i><i>1</i><i>0</i><i>1</i>
+                  </div><b>Distance</b><span>5 × 8 more</span>
+                </div>
+              </div>
+              <div class="bits">
+                <p class="value">f4</p>
+                <div class="bit-group pink">
+                  <div class="tiles"><i>1</i><i>1</i>
+                  </div><b>Repeat</b><span>take bytes from memory</span>
+                </div>
+                <div class="bit-group blue">
+                  <div class="tiles"><i>1</i><i>1</i><i>0</i>
+                  </div><b>Length</b><span>6, plus 2</span>
+                </div>
+                <div class="bit-group orange">
+                  <div class="tiles"><i>1</i><i>0</i><i>0</i>
+                  </div><b>Distance</b><span>4, plus the length</span>
+                </div>
+              </div>
+            </div>
+            <dl class="sums">
+              <div class="blue">
+                <dt>Length</dt>
+                <dd>8 + 6 + 2 = <b>16 bytes</b></dd>
+              </div>
+              <div class="orange">
+                <dt>Distance</dt>
+                <dd>40 + 4 + 16 = <b>60 bytes</b></dd>
+              </div>
+            </dl>
+          </details>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Does compression always save energy?</h2>
+          <p>Not always. Sending fewer bytes saves energy, but the sender first has to search the packet for zeros and repeats, and that costs energy too.</p>
+          <p>A fast radio has sent the packet in an instant, so there is little to save, and the search has to be fast. A slow radio is busy 25 times longer, and then even a slow search is worth it.</p>
+          <dl class="verdicts">
+            <div>
+              <dt>What the paper concluded</dt>
+              <dd>On a fast radio, GHC costs 2 to 26% more energy.</dd>
+            </div>
+            <div class="now">
+              <dt>With the faster search I wrote since (estimated)</dt>
+              <dd>On a fast radio, GHC saves 4 to 23% energy.</dd>
+            </div>
+          </dl>
+          <p>The paper already expected that a better implementation could help. The range covers the four control packets of RPL. On a slow radio, GHC already saved 11 to 29% in the paper.</p>
+          <div class="energy explained">
+            <ul class="legend">
+              <li class="orange"><i></i> processor: build and compress the packet</li>
+              <li class="pink"><i></i> radio: send the packet</li>
+              <li class="pink guess"><i></i> estimated</li>
+            </ul>
+            <div class="radios">
+              <div>
+                <h3>Fast radio, 250 kbit/s <span>(measured)</span></h3>
+                <p>In the paper, GHC cost 26% more energy. With the fastest version it would cost about 13% less.</p>
+                <div class="bar"><span>Without GHC</span>
+                  <div class="parts"><i class="orange" style="--size:26.9" data-part="energy-00" data-title="processor: build and compress the packet" data-tip="27 of every 100 parts of energy that the packet takes without GHC." tabindex="0" role="img" aria-label="processor: build and compress the packet. 27 of every 100 parts of energy that the packet takes without GHC."></i><i class="pink" style="--size:73.1" data-part="energy-01" data-title="radio: send the packet" data-tip="73 of every 100 parts of energy that the packet takes without GHC." tabindex="0" role="img" aria-label="radio: send the packet. 73 of every 100 parts of energy that the packet takes without GHC."></i><b>100</b>
+                  </div>
+                </div>
+                <div class="bar"><span>With GHC, paper</span>
+                  <div class="parts"><i class="orange" style="--size:71.1" data-part="energy-00" data-title="processor: build and compress the packet" data-tip="71 of every 100 parts of energy that the packet takes without GHC. Without GHC: 27." tabindex="0" role="img" aria-label="processor: build and compress the packet. 71 of every 100 parts of energy that the packet takes without GHC. Without GHC: 27."></i><i class="pink" style="--size:54.8" data-part="energy-01" data-title="radio: send the packet" data-tip="55 of every 100 parts of energy that the packet takes without GHC. Without GHC: 73." tabindex="0" role="img" aria-label="radio: send the packet. 55 of every 100 parts of energy that the packet takes without GHC. Without GHC: 73."></i><b>126</b>
+                  </div>
+                </div>
+                <div class="bar guess"><span>With GHC, fastest</span>
+                  <div class="parts"><i class="orange" style="--size:31.8" data-part="energy-00" data-title="processor: build and compress the packet" data-tip="32 of every 100 parts of energy that the packet takes without GHC. Without GHC: 27." tabindex="0" role="img" aria-label="processor: build and compress the packet. 32 of every 100 parts of energy that the packet takes without GHC. Without GHC: 27."></i><i class="pink" style="--size:54.8" data-part="energy-01" data-title="radio: send the packet" data-tip="55 of every 100 parts of energy that the packet takes without GHC. Without GHC: 73." tabindex="0" role="img" aria-label="radio: send the packet. 55 of every 100 parts of energy that the packet takes without GHC. Without GHC: 73."></i><b>87</b>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h3>Slow radio, 10 kbit/s <span>(calculated)</span></h3>
+                <p>In the paper, GHC cost 22% less energy. With the fastest version it would be about 25% less.</p>
+                <div class="bar"><span>Without GHC</span>
+                  <div class="parts"><i class="orange" style="--size:1.6" data-part="energy-10" data-title="processor: build and compress the packet" data-tip="2 of every 100 parts of energy that the packet takes without GHC." tabindex="0" role="img" aria-label="processor: build and compress the packet. 2 of every 100 parts of energy that the packet takes without GHC."></i><i class="pink" style="--size:98.4" data-part="energy-11" data-title="radio: send the packet" data-tip="98 of every 100 parts of energy that the packet takes without GHC." tabindex="0" role="img" aria-label="radio: send the packet. 98 of every 100 parts of energy that the packet takes without GHC."></i><b>100</b>
+                  </div>
+                </div>
+                <div class="bar"><span>With GHC, paper</span>
+                  <div class="parts"><i class="orange" style="--size:4.3" data-part="energy-10" data-title="processor: build and compress the packet" data-tip="4 of every 100 parts of energy that the packet takes without GHC. Without GHC: 2." tabindex="0" role="img" aria-label="processor: build and compress the packet. 4 of every 100 parts of energy that the packet takes without GHC. Without GHC: 2."></i><i class="pink" style="--size:73.4" data-part="energy-11" data-title="radio: send the packet" data-tip="73 of every 100 parts of energy that the packet takes without GHC. Without GHC: 98." tabindex="0" role="img" aria-label="radio: send the packet. 73 of every 100 parts of energy that the packet takes without GHC. Without GHC: 98."></i><b>78</b>
+                  </div>
+                </div>
+                <div class="bar guess"><span>With GHC, fastest</span>
+                  <div class="parts"><i class="orange" style="--size:1.9" data-part="energy-10" data-title="processor: build and compress the packet" data-tip="2 of every 100 parts of energy that the packet takes without GHC. Without GHC: 2." tabindex="0" role="img" aria-label="processor: build and compress the packet. 2 of every 100 parts of energy that the packet takes without GHC. Without GHC: 2."></i><i class="pink" style="--size:73.4" data-part="energy-11" data-title="radio: send the packet" data-tip="73 of every 100 parts of energy that the packet takes without GHC. Without GHC: 98." tabindex="0" role="img" aria-label="radio: send the packet. 73 of every 100 parts of energy that the packet takes without GHC. Without GHC: 98."></i><b>75</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="note">One DIO, a packet of the routing protocol RPL. 100 is the energy it takes without GHC. The energy at 250 kbit/s was measured on an nRF52840. At 10 kbit/s it was calculated from the packet sizes and the power of a CC1200 radio.</p>
+          </div>
+          <h3>What the faster versions cost</h3>
+          <p>Since the paper I rewrote the search for repeats in five steps. The packet stays just as small, but the code grows.</p>
+          <table class="compare">
+            <thead>
+              <tr>
+                <th scope="col">Version</th>
+                <th scope="col">Work <small>cycles for one DIO</small></th>
+                <th scope="col">Energy, fast radio <small>100 is without GHC</small></th>
+                <th scope="col">More flash <small>bytes, for the code</small></th>
+                <th scope="col">RAM <small>bytes, while compressing</small></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="first">
+                <th scope="row">Version in the paper <small>Compares every byte with everything before it.</small></th>
+                <td class="cycles" data-name="Work"><span>104,587</span>
+                  <div class="meter"><i style="--size:100.0"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>126</span>
+                  <div class="meter"><i style="--size:99.9"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>0</span>
+                  <div class="meter"><i style="--size:0.0"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>128</span>
+                  <div class="meter"><i style="--size:12.6"></i></div>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Two-byte search <small>Looks for two bytes at once instead of one, which gives fewer false hits.</small></th>
+                <td class="cycles" data-name="Work"><span>26,876</span>
+                  <div class="meter"><i style="--size:25.7"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>93</span>
+                  <div class="meter"><i style="--size:73.9"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>+4,016</span>
+                  <div class="meter"><i style="--size:93.6"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>344</span>
+                  <div class="meter"><i style="--size:33.9"></i></div>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Stop early <small>Ends the search when nothing better can follow.</small></th>
+                <td class="cycles" data-name="Work"><span>23,414</span>
+                  <div class="meter"><i style="--size:22.4"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>92</span>
+                  <div class="meter"><i style="--size:72.7"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>+4,084</span>
+                  <div class="meter"><i style="--size:95.2"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>344</span>
+                  <div class="meter"><i style="--size:33.9"></i></div>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Four bytes at a time <small>Searches in steps of four bytes, as many as the processor handles at once.</small></th>
+                <td class="cycles" data-name="Work"><span>18,243</span>
+                  <div class="meter"><i style="--size:17.4"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>89</span>
+                  <div class="meter"><i style="--size:71.0"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>+4,060</span>
+                  <div class="meter"><i style="--size:94.6"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>336</span>
+                  <div class="meter"><i style="--size:33.1"></i></div>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Fine-tuning <small>Small changes to the same search.</small></th>
+                <td class="cycles" data-name="Work"><span>16,951</span>
+                  <div class="meter"><i style="--size:16.2"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>89</span>
+                  <div class="meter"><i style="--size:70.6"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>+3,780</span>
+                  <div class="meter"><i style="--size:88.1"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>336</span>
+                  <div class="meter"><i style="--size:33.1"></i></div>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Lists of positions <small>Remembers where each pair of bytes occurred, so it no longer has to look everywhere.</small></th>
+                <td class="cycles" data-name="Work"><span>11,589</span>
+                  <div class="meter"><i style="--size:11.1"></i></div>
+                </td>
+                <td class="joules" data-name="Energy, fast radio"><span>87</span>
+                  <div class="meter"><i style="--size:68.8"></i></div>
+                </td>
+                <td class="flash" data-name="More flash"><span>+4,292</span>
+                  <div class="meter"><i style="--size:100.0"></i></div>
+                </td>
+                <td class="ram" data-name="RAM"><span>1,016</span>
+                  <div class="meter"><i style="--size:100.0"></i></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>The fastest version does 9 times less work, for 4 kB more flash and 1 kB of RAM. The energy is an estimate, not a measurement.</p>
+          <details class="deeper">
+            <summary>How I calculated this</summary>
+            <div>
+              <p>The cycles were counted in an emulator of the Cortex-M4, the processor core of the nRF52840, for the DIO in figure 9 of RFC 7400. The extra processing energy that the paper measured for GHC was then reduced in proportion. Flash is the difference with the version in the paper. RAM is the most that any test packet needs, without the buffers for the packet itself.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Four packets, two radios</h2>
+          <p>We compressed the four control packets of RPL. They hold addresses and many zeros, so they shrink well. Ordinary data usually shrinks less.</p>
+          <ul class="legend">
+            <li class="grey"><i></i> paper</li>
+            <li class="pink guess"><i></i> fastest version, estimated</li>
+          </ul>
+          <table class="figures pairs">
+            <thead>
+              <tr>
+                <th scope="col">Packet</th>
+                <th scope="col">Size</th>
+                <th scope="col">Energy at 250 kbit/s</th>
+                <th scope="col">Energy at 10 kbit/s</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">DIS <small>Is there a network?</small></th>
+                <td><span class="reading"><b>−12%</b><span class="gauge green" aria-hidden="true"><i style="--from:-12;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>+4%</b><span class="gauge grey" aria-hidden="true"><i style="--from:0;--to:4"></i></span></span><span class="reading"><b>−4%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-4;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>−11%</b><span class="gauge grey" aria-hidden="true"><i style="--from:-11;--to:0"></i></span></span><span class="reading"><b>−11%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-11;--to:0"></i></span></span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">DIO <small>This is the network</small></th>
+                <td><span class="reading"><b>−25%</b><span class="gauge green" aria-hidden="true"><i style="--from:-25;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>+26%</b><span class="gauge grey" aria-hidden="true"><i style="--from:0;--to:26"></i></span></span><span class="reading"><b>−13%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-13;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>−22%</b><span class="gauge grey" aria-hidden="true"><i style="--from:-22;--to:0"></i></span></span><span class="reading"><b>−25%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-25;--to:0"></i></span></span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">DAO <small>You can reach me here</small></th>
+                <td><span class="reading"><b>−31%</b><span class="gauge green" aria-hidden="true"><i style="--from:-31;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>+7%</b><span class="gauge grey" aria-hidden="true"><i style="--from:0;--to:7"></i></span></span><span class="reading"><b>−23%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-23;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>−29%</b><span class="gauge grey" aria-hidden="true"><i style="--from:-29;--to:0"></i></span></span><span class="reading"><b>−30%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-30;--to:0"></i></span></span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">DAO-ACK <small>Noted</small></th>
+                <td><span class="reading"><b>−21%</b><span class="gauge green" aria-hidden="true"><i style="--from:-21;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>+2%</b><span class="gauge grey" aria-hidden="true"><i style="--from:0;--to:2"></i></span></span><span class="reading"><b>−10%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-10;--to:0"></i></span></span>
+                </td>
+                <td><span class="reading"><b>−20%</b><span class="gauge grey" aria-hidden="true"><i style="--from:-20;--to:0"></i></span></span><span class="reading"><b>−21%</b><span class="gauge pink guess" aria-hidden="true"><i style="--from:-21;--to:0"></i></span></span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note">Compared with the same packets without GHC. The sizes come from a simulated hour in a network of 10 nodes. The fastest version is estimated with the packet in the emulator that is most like the one in the paper.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>What does this mean for a battery?</h2>
+          <p>Suppose a node runs on a coin cell. To save energy, it sleeps, and only wakes up at agreed times to listen. GHC makes the sending cheaper, but not the listening.</p>
+          <ul class="legend">
+            <li class="grey"><i></i> sleeping</li>
+            <li class="blue"><i></i> listening</li>
+            <li class="pink"><i></i> sending RPL messages</li>
+          </ul>
+          <table class="compare battery">
+            <thead>
+              <tr>
+                <th scope="col">Schedule</th>
+                <th scope="col">Where the energy goes</th>
+                <th scope="col">Without GHC</th>
+                <th scope="col">With GHC, paper</th>
+                <th scope="col">With GHC, fastest</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Fast radio, busy schedule <small>Listens 9 times per second.</small></th>
+                <td class="shares" data-name="Where the energy goes">
+                  <div class="share" role="img" aria-label="sleeping 2%, listening 97%, sending RPL messages &lt; 1%"><i class="grey" style="--size:1.78"></i><i class="blue" style="--size:97.48"></i><i class="pink" style="--size:0.75"></i>
+                  </div>
+                </td>
+                <td data-name="Without GHC"><span>74 days</span></td>
+                <td data-name="With GHC, paper"><span>−2 hours</span></td>
+                <td data-name="With GHC, fastest"><span>+2 hours</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Fast radio, quiet schedule <small>Listens once per second.</small></th>
+                <td class="shares" data-name="Where the energy goes">
+                  <div class="share" role="img" aria-label="sleeping 14%, listening 80%, sending RPL messages 6%"><i class="grey" style="--size:13.85"></i><i class="blue" style="--size:80.34"></i><i class="pink" style="--size:5.81"></i>
+                  </div>
+                </td>
+                <td data-name="Without GHC"><span>577 days</span></td>
+                <td data-name="With GHC, paper"><span>−5 days</span></td>
+                <td data-name="With GHC, fastest"><span>+5 days</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Slow radio, quiet schedule <small>Listens once every 12 seconds.</small></th>
+                <td class="shares" data-name="Where the energy goes">
+                  <div class="share" role="img" aria-label="sleeping 8%, listening 38%, sending RPL messages 54%"><i class="grey" style="--size:7.59"></i><i class="blue" style="--size:38.00"></i><i class="pink" style="--size:54.41"></i>
+                  </div>
+                </td>
+                <td data-name="Without GHC"><span>316 days</span></td>
+                <td data-name="With GHC, paper"><span>+47 days</span></td>
+                <td data-name="With GHC, fastest"><span>+51 days</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>On a fast radio GHC hardly matters, because listening takes most of the energy. On a slow radio the battery would last about a sixth longer. This is a calculation, not a measurement.</p>
+          <details class="deeper">
+            <summary>How I calculated this</summary>
+            <div>
+              <p>The calculation uses a CR2032 of 235 mAh, the messages of the simulated network, and the currents from the documentation of the nRF52840 and CC1200. Slots take 10 ms, of which a node listens 2.2 ms when nothing arrives. For the slow radio we assumed slots of 120 ms, with 6.2 ms of listening. Sensor data, beacons, acknowledgements and receiving are not included, so a real battery lasts shorter. A coin cell also needs a capacitor to deliver the current for sending.</p>
+              <p>The busy schedule is Orchestra, with the settings from
+                 <a href="https://doi.org/10.3390/s22176397">a paper on TSCH schedules by Diana Deac and others</a>. The quiet one has one active slot in 101, like the example in
+                 <a href="https://www.rfc-editor.org/rfc/rfc8180">RFC 8180</a>.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <div>
+            <h2>With thanks to</h2>
+            <p>I did this work during my PhD at the Vrije Universiteit Brussel, and not alone. The research was partly funded by the VLAIO TETRA project RustIEC.</p>
+          </div>
+          <ul class="people">
+            <li><b>Diana Deac</b><span>Built the GHC software and ran the experiments with me. We contributed equally to the paper.</span></li>
+            <li><b>Kris Steenhaut and An Braeken</b><span>Supervised the research and secured its funding.</span></li>
+            <li><b>Roald Van Glabbeek and Ruben De Smet</b><span>Worked on the analysis, and reviewed the paper.</span></li>
+          </ul>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Read more</h2>
+          <p>The paper has all the measurements. The code is public, but it is not part of the official smoltcp.</p>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Read the paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">See the code</a><a href="/6lowpan/">How 6LoWPAN works</a><a href="/rpl/">How RPL works</a>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <h2>References</h2>
+          <ol class="references">
+            <li><a href="https://doi.org/10.3390/s24010073" lang="en">Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network</a><span>T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024</span>
+            </li>
+            <li><a href="https://doi.org/10.3390/s22176397" lang="en">Traffic Aware Scheduler for Time-Slotted Channel-Hopping-Based IPv6 Wireless Sensor Networks</a><span>D. Deac, E. Teshome, R. Van Glabbeek, V. Dobrota, A. Braeken, K. Steenhaut. Sensors, 2022</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc7400" lang="en">6LoWPAN-GHC: Generic Header Compression for IPv6 over Low-Power Wireless Personal Area Networks (6LoWPANs)</a><span>RFC 7400, 2014</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6282" lang="en">Compression Format for IPv6 Datagrams over IEEE 802.15.4-Based Networks</a><span>RFC 6282, 2011</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6550" lang="en">RPL: IPv6 Routing Protocol for Low-Power and Lossy Networks</a><span>RFC 6550, 2012</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8180" lang="en">Minimal IPv6 over the TSCH Mode of IEEE 802.15.4e (6TiSCH) Configuration</a><span>RFC 8180, 2017</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <script src="/script.js"></script>
+    <script>
+      try {
+        const referrer = sessionStorage.getItem('referrer');
+        sessionStorage.removeItem('referrer');
+        if (referrer) window.goatcounter = { referrer };
+      } catch {}
+    </script>
+    <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/tips.js"></script>
+    <script src="/steps.js"></script>
+  </body>
+</html>

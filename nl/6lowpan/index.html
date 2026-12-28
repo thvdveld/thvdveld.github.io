@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8">
+    <title>6LoWPAN in Rust: IPv6 over kleine radio’s, in smoltcp</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="Hoe 6LoWPAN 48 bytes aan IPv6- en UDP-headers verkleint tot 9 en grote pakketten opsplitst, en wat Thibaut Vandervelden ervoor bouwde in smoltcp.">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="canonical" href="https://thvdveld.be/nl/6lowpan/">
+    <link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan/">
+    <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan/">
+    <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan/">
+    <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan/">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="thvdveld.be">
+    <meta property="og:title" content="6LoWPAN in Rust: IPv6 over kleine radio’s, in smoltcp">
+    <meta property="og:description" content="Hoe 6LoWPAN 48 bytes aan IPv6- en UDP-headers verkleint tot 9 en grote pakketten opsplitst, en wat Thibaut Vandervelden ervoor bouwde in smoltcp.">
+    <meta property="og:url" content="https://thvdveld.be/nl/6lowpan/">
+    <meta property="og:locale" content="nl_BE">
+    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/nl/6lowpan/#article","url":"https://thvdveld.be/nl/6lowpan/","headline":"6LoWPAN in Rust: IPv6 over kleine radio’s, in smoltcp","description":"Hoe 6LoWPAN 48 bytes aan IPv6- en UDP-headers verkleint tot 9 en grote pakketten opsplitst, en wat Thibaut Vandervelden ervoor bouwde in smoltcp.","inLanguage":"nl","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN","IPv6","IEEE 802.15.4","smoltcp","Rust"]}</script>
+    <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <script>
+      {
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      }
+      
+      
+    </script>
+  </head>
+  <body>
+    <header class="wrap"><a class="home" href="/nl/">thvdveld.be</a>
+      <nav><a href="/nl/#work">Werk</a>
+        <details class="menu">
+          <summary>Blog
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ul>
+            <li><a href="/nl/6lowpan/" aria-current="page"><b>6LoWPAN</b><span>IPv6 in kleine radioframes</span></a></li>
+            <li><a href="/nl/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Kortere pakketten van elke soort</span></a></li>
+            <li><a href="/nl/rpl/"><b>RPL</b><span>De weg vinden tussen kleine radio’s</span></a></li>
+          </ul>
+        </details><a href="/nl/#publications">Publicaties</a><a href="/nl/#education">Opleiding</a><a href="/nl/#skills">Vaardigheden</a><a href="/nl/#contact">Contact</a>
+      </nav>
+      <div class="controls">
+        <div class="languages" role="group" aria-label="Taal"><a href="/nl/6lowpan/" hreflang="nl" lang="nl" aria-label="NL, Nederlands" aria-current="page">NL</a><a href="/6lowpan/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/6lowpan/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
+        <button class="theme" type="button" aria-label="Donkere versie">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle class="sun" cx="12" cy="12" r="4.2"></circle>
+            <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+            <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="article">
+      <div class="hero wrap">
+        <h1>6LoWPAN: IPv6 in kleine radioframes</h1>
+        <p class="lead">IEEE 802.15.4-radio’s, voor kleine draadloze toestellen, versturen gewoonlijk hoogstens 127 bytes per keer. De IPv6- en UDP-headers nemen er alleen al 48 in. Voor smoltcp, een TCP/IP-stack in Rust, schreef ik de code die deze headers terugbrengt tot 9.</p>
+      </div>
+      <section class="wrap">
+        <h2>Eén radioframe, byte per byte</h2>
+        <p>Beide balken zijn één frame. Compressie haalt 40 bytes weg bij de headers, en die gaan naar de data: 95 bytes in plaats van 55. Wijs een deel van een tekening aan, of tik erop, voor meer uitleg.</p>
+        <svg class="drawing explained across" viewBox="0 0 1200 322" role="group" aria-label="Zonder compressie: 23 bytes voor de radio, 41 voor IPv6, 8 voor UDP en 55 voor data. Met compressie: 23, 2, 7 en 95.">
+          <g data-part="radio" data-title="Radioheader, 21 bytes" data-tip="Bevat de radioadressen van de afzender en de ontvanger, elk 8 bytes. 6LoWPAN verkleint hem niet, maar haalt er de IPv6-adressen uit." tabindex="0" role="img" aria-label="Radioheader, 21 bytes. Bevat de radioadressen van de afzender en de ontvanger, elk 8 bytes. 6LoWPAN verkleint hem niet, maar haalt er de IPv6-adressen uit.">
+            <path class="band radio" d="M0 108C0 161 0 161 0 214L196.4 214C196.4 161 196.4 161 196.4 108Z"></path>
+            <rect class="radio" rx="3" x="0" y="36" width="196.4" height="72"></rect>
+            <text class="on-radio" x="98.2" y="79" text-anchor="middle">
+              <tspan class="count">21</tspan> radioheader
+            </text>
+            <rect class="radio" rx="3" x="0" y="214" width="196.4" height="72"></rect>
+            <text class="on-radio" x="98.2" y="257" text-anchor="middle">
+              <tspan class="count">21</tspan> radioheader
+            </text>
+          </g>
+          <g data-part="ip" data-title="IPv6-header, van 41 naar 2 bytes" data-tip="Ongecomprimeerd: 40 bytes, en één byte die ze aankondigt. Gecomprimeerd: twee bytes die zeggen hoe de header weer wordt opgebouwd." tabindex="0" role="img" aria-label="IPv6-header, van 41 naar 2 bytes. Ongecomprimeerd: 40 bytes, en één byte die ze aankondigt. Gecomprimeerd: twee bytes die zeggen hoe de header weer wordt opgebouwd.">
+            <path class="band pink" d="M198.4 108C198.4 161 198.4 161 198.4 214L215.3 214C215.3 161 583.8 161 583.8 108Z"></path>
+            <rect class="pink" rx="3" x="198.4" y="36" width="385.4" height="72"></rect>
+            <text class="on-pink" x="391.1" y="79" text-anchor="middle">
+              <tspan class="count">41</tspan> IPv6-header
+            </text>
+            <rect class="pink" rx="3" x="198.4" y="214" width="16.9" height="72"></rect>
+            <text class="on-pink" x="206.9" y="257" text-anchor="middle">
+              <tspan class="count">2</tspan>
+            </text>
+          </g>
+          <g data-part="udp" data-title="UDP-header, van 8 naar 7 bytes" data-tip="De lengte (2 bytes) valt weg. Eén nieuwe byte zegt hoe de poorten geschreven zijn. De poorten en de checksum blijven." tabindex="0" role="img" aria-label="UDP-header, van 8 naar 7 bytes. De lengte (2 bytes) valt weg. Eén nieuwe byte zegt hoe de poorten geschreven zijn. De poorten en de checksum blijven.">
+            <path class="band blue" d="M585.8 108C585.8 161 217.3 161 217.3 214L281.5 214C281.5 161 659.4 161 659.4 108Z"></path>
+            <rect class="blue" rx="3" x="585.8" y="36" width="73.6" height="72"></rect>
+            <text class="on-blue" x="622.6" y="79" text-anchor="middle">
+              <tspan class="count">8</tspan> UDP
+            </text>
+            <rect class="blue" rx="3" x="217.3" y="214" width="64.1" height="72"></rect>
+            <text class="on-blue" x="249.4" y="257" text-anchor="middle">
+              <tspan class="count">7</tspan> UDP
+            </text>
+          </g>
+          <g data-part="data" data-title="Data, van 55 naar 95 bytes" data-tip="De plaats voor de boodschap zelf: 73% meer in hetzelfde frame." tabindex="0" role="img" aria-label="Data, van 55 naar 95 bytes. De plaats voor de boodschap zelf: 73% meer in hetzelfde frame.">
+            <path class="band green" d="M661.4 108C661.4 161 283.5 161 283.5 214L1179.1 214C1179.1 161 1179.1 161 1179.1 108Z"></path>
+            <rect class="green" rx="3" x="661.4" y="36" width="517.7" height="72"></rect>
+            <text class="on-green" x="920.3" y="79" text-anchor="middle">
+              <tspan class="count">55</tspan> data
+            </text>
+            <rect class="green" rx="3" x="283.5" y="214" width="895.6" height="72"></rect>
+            <text class="on-green" x="731.3" y="257" text-anchor="middle">
+              <tspan class="count">95</tspan> data
+            </text>
+          </g>
+          <g data-part="check" data-title="Radiochecksum, 2 bytes" data-tip="Hiermee merkt de ontvanger dat een frame onderweg beschadigd is." tabindex="0" role="img" aria-label="Radiochecksum, 2 bytes. Hiermee merkt de ontvanger dat een frame onderweg beschadigd is.">
+            <path class="band radio" d="M1181.1 108C1181.1 161 1181.1 161 1181.1 214L1198 214C1198 161 1198 161 1198 108Z"></path>
+            <rect class="radio" rx="3" x="1181.1" y="36" width="16.9" height="72"></rect>
+            <text class="on-radio" x="1189.6" y="79" text-anchor="middle">
+              <tspan class="count">2</tspan>
+            </text>
+            <rect class="radio" rx="3" x="1181.1" y="214" width="16.9" height="72"></rect>
+            <text class="on-radio" x="1189.6" y="257" text-anchor="middle">
+              <tspan class="count">2</tspan>
+            </text>
+          </g>
+          <text class="title" x="0" y="22">Zonder compressie</text>
+          <text x="1198" y="22" text-anchor="end">127 bytes</text>
+          <text class="title" x="0" y="314">Met 6LoWPAN</text>
+        </svg>
+        <svg class="drawing explained down" viewBox="0 0 335 630" role="group" aria-label="Zonder compressie: 23 bytes voor de radio, 41 voor IPv6, 8 voor UDP en 55 voor data. Met compressie: 23, 2, 7 en 95.">
+          <g data-part="radio" data-title="Radioheader, 21 bytes" data-tip="Bevat de radioadressen van de afzender en de ontvanger, elk 8 bytes. 6LoWPAN verkleint hem niet, maar haalt er de IPv6-adressen uit." tabindex="0" role="img" aria-label="Radioheader, 21 bytes. Bevat de radioadressen van de afzender en de ontvanger, elk 8 bytes. 6LoWPAN verkleint hem niet, maar haalt er de IPv6-adressen uit.">
+            <path class="band radio" d="M108 30C157 30 157 30 206 30L206 126.7C157 126.7 157 126.7 108 126.7Z"></path>
+            <rect class="radio" rx="3" x="0" y="30" width="108" height="96.7"></rect>
+            <text class="on-radio" x="54" y="74.4" text-anchor="middle">
+              <tspan class="count">21</tspan>
+              <tspan x="54" dy="1.25em">radioheader</tspan>
+            </text>
+            <rect class="radio" rx="3" x="206" y="30" width="108" height="96.7"></rect>
+            <text class="on-radio" x="260" y="74.4" text-anchor="middle">
+              <tspan class="count">21</tspan>
+              <tspan x="260" dy="1.25em">radioheader</tspan>
+            </text>
+          </g>
+          <g data-part="ip" data-title="IPv6-header, van 41 naar 2 bytes" data-tip="Ongecomprimeerd: 40 bytes, en één byte die ze aankondigt. Gecomprimeerd: twee bytes die zeggen hoe de header weer wordt opgebouwd." tabindex="0" role="img" aria-label="IPv6-header, van 41 naar 2 bytes. Ongecomprimeerd: 40 bytes, en één byte die ze aankondigt. Gecomprimeerd: twee bytes die zeggen hoe de header weer wordt opgebouwd.">
+            <path class="band pink" d="M108 128.7C157 128.7 157 128.7 206 128.7L206 136.1C157 136.1 157 319.4 108 319.4Z"></path>
+            <rect class="pink" rx="3" x="0" y="128.7" width="108" height="190.7"></rect>
+            <text class="on-pink" x="54" y="220.1" text-anchor="middle">
+              <tspan class="count">41</tspan>
+              <tspan x="54" dy="1.25em">IPv6-header</tspan>
+            </text>
+            <rect class="pink" rx="3" x="206" y="128.7" width="108" height="7.4"></rect>
+            <text x="319" y="137.4">2</text>
+          </g>
+          <g data-part="udp" data-title="UDP-header, van 8 naar 7 bytes" data-tip="De lengte (2 bytes) valt weg. Eén nieuwe byte zegt hoe de poorten geschreven zijn. De poorten en de checksum blijven." tabindex="0" role="img" aria-label="UDP-header, van 8 naar 7 bytes. De lengte (2 bytes) valt weg. Eén nieuwe byte zegt hoe de poorten geschreven zijn. De poorten en de checksum blijven.">
+            <path class="band blue" d="M108 321.4C157 321.4 157 138.1 206 138.1L206 169C157 169 157 357 108 357Z"></path>
+            <rect class="blue" rx="3" x="0" y="321.4" width="108" height="35.6"></rect>
+            <text class="on-blue" x="54" y="344.2" text-anchor="middle">
+              <tspan class="count">8</tspan> UDP
+            </text>
+            <rect class="blue" rx="3" x="206" y="138.1" width="108" height="30.9"></rect>
+            <text class="on-blue" x="260" y="158.6" text-anchor="middle">
+              <tspan class="count">7</tspan> UDP
+            </text>
+          </g>
+          <g data-part="data" data-title="Data, van 55 naar 95 bytes" data-tip="De plaats voor de boodschap zelf: 73% meer in hetzelfde frame." tabindex="0" role="img" aria-label="Data, van 55 naar 95 bytes. De plaats voor de boodschap zelf: 73% meer in hetzelfde frame.">
+            <path class="band green" d="M108 359C157 359 157 171 206 171L206 615.5C157 615.5 157 615.5 108 615.5Z"></path>
+            <rect class="green" rx="3" x="0" y="359" width="108" height="256.5"></rect>
+            <text class="on-green" x="54" y="483.3" text-anchor="middle">
+              <tspan class="count">55</tspan>
+              <tspan x="54" dy="1.25em">data</tspan>
+            </text>
+            <rect class="green" rx="3" x="206" y="171" width="108" height="444.5"></rect>
+            <text class="on-green" x="260" y="389.3" text-anchor="middle">
+              <tspan class="count">95</tspan>
+              <tspan x="260" dy="1.25em">data</tspan>
+            </text>
+          </g>
+          <g data-part="check" data-title="Radiochecksum, 2 bytes" data-tip="Hiermee merkt de ontvanger dat een frame onderweg beschadigd is." tabindex="0" role="img" aria-label="Radiochecksum, 2 bytes. Hiermee merkt de ontvanger dat een frame onderweg beschadigd is.">
+            <path class="band radio" d="M108 617.5C157 617.5 157 617.5 206 617.5L206 624.9C157 624.9 157 624.9 108 624.9Z"></path>
+            <rect class="radio" rx="3" x="0" y="617.5" width="108" height="7.4"></rect>
+            <rect class="radio" rx="3" x="206" y="617.5" width="108" height="7.4"></rect>
+            <text x="319" y="626.2">2</text>
+          </g>
+          <text class="title" x="0" y="18">Zonder</text>
+          <text class="title" x="206" y="18">Met</text>
+        </svg>
+        <p class="note">Op schaal getekend. Het gecomprimeerde frame komt uit smoltcp zelf, dat een UDP-bericht verstuurt tussen twee buren. Het andere is berekend volgens RFC 4944, die één byte toevoegt om de IPv6-header aan te duiden.</p>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Dezelfde boodschap, twee keer</h2>
+          <p>Een sensor stuurt zijn buur de temperatuur: <span class="code">{"temp":21.5}</span>.
+            
+Dit is elke byte die door de lucht gaat, hexadecimaal geschreven. Compressie brengt het frame van 85 bytes naar 45.
+          </p>
+          <div class="message explained">
+            <div class="sides" aria-hidden="true"><span></span><b>Zonder compressie, 85 bytes</b><b>Met 6LoWPAN, 45 bytes</b></div>
+            <div class="group radio">
+              <p><b>Radioheader</b>
+                <span>21 bytes</span>
+              </p>
+              <div class="bytes"><span class="field" data-part="control" data-title="Frame control" data-tip="Een dataframe, met radioadressen van 8 bytes." tabindex="0" role="img" aria-label="Frame control. Een dataframe, met radioadressen van 8 bytes."><i>41</i><i>cc</i></span><span class="field" data-part="sequence" data-title="Volgnummer" data-tip="Gaat met elk frame één omhoog." tabindex="0" role="img" aria-label="Volgnummer. Gaat met elk frame één omhoog."><i>b3</i></span><span class="field" data-part="pan" data-title="Netwerk 0xbeef" data-tip="Radio’s op hetzelfde kanaal negeren frames van andere netwerken. De bytes gaan in omgekeerde volgorde." tabindex="0" role="img" aria-label="Netwerk 0xbeef. Radio’s op hetzelfde kanaal negeren frames van andere netwerken. De bytes gaan in omgekeerde volgorde."><i>ef</i><i>be</i></span><span class="field" data-part="to" data-title="Radioadres van de ontvanger" data-tip="Het IPv6-adres van de ontvanger wordt uit deze 8 bytes opgebouwd." tabindex="0" role="img" aria-label="Radioadres van de ontvanger. Het IPv6-adres van de ontvanger wordt uit deze 8 bytes opgebouwd."><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span><span class="field" data-part="from" data-title="Radioadres van de afzender" data-tip="Het IPv6-adres van de afzender wordt uit deze 8 bytes opgebouwd, met één bit omgekeerd: 02 wordt 00." tabindex="0" role="img" aria-label="Radioadres van de afzender. Het IPv6-adres van de afzender wordt uit deze 8 bytes opgebouwd, met één bit omgekeerd: 02 wordt 00."><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+              </div>
+              <div class="bytes"><span class="field" data-part="control" data-title="Frame control" data-tip="Een dataframe, met radioadressen van 8 bytes."><i>41</i><i>cc</i></span><span class="field" data-part="sequence" data-title="Volgnummer" data-tip="Gaat met elk frame één omhoog."><i>b3</i></span><span class="field" data-part="pan" data-title="Netwerk 0xbeef" data-tip="Radio’s op hetzelfde kanaal negeren frames van andere netwerken. De bytes gaan in omgekeerde volgorde."><i>ef</i><i>be</i></span><span class="field" data-part="to" data-title="Radioadres van de ontvanger" data-tip="Het IPv6-adres van de ontvanger wordt uit deze 8 bytes opgebouwd."><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span><span class="field" data-part="from" data-title="Radioadres van de afzender" data-tip="Het IPv6-adres van de afzender wordt uit deze 8 bytes opgebouwd, met één bit omgekeerd: 02 wordt 00."><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+              </div>
+            </div>
+            <div class="group pink">
+              <p><b>IPv6-header</b>
+                <span>41 naar 2 bytes</span>
+              </p>
+              <div class="bytes"><span class="field" data-part="mark ip" data-title="IPv6 volgt" data-tip="Zegt de ontvanger dat er een ongecomprimeerde IPv6-header volgt." tabindex="0" role="img" aria-label="IPv6 volgt. Zegt de ontvanger dat er een ongecomprimeerde IPv6-header volgt."><i>41</i></span><span class="field" data-part="version ip" data-title="Versie, traffic class, flow label" data-tip="Versie 6, en de rest is nul. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Versie, traffic class, flow label. Versie 6, en de rest is nul. Wordt niet verstuurd met compressie."><i>60</i><i>00</i><i>00</i><i>00</i></span><span class="field" data-part="length ip" data-title="Lengte: 21" data-tip="8 bytes UDP-header en 13 bytes boodschap. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Lengte: 21. 8 bytes UDP-header en 13 bytes boodschap. Wordt niet verstuurd met compressie."><i>00</i><i>15</i></span><span class="field" data-part="next ip" data-title="Next header: UDP" data-tip="Hexadecimaal 11 is 17, het nummer van UDP. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Next header: UDP. Hexadecimaal 11 is 17, het nummer van UDP. Wordt niet verstuurd met compressie."><i>11</i></span><span class="field" data-part="hop ip" data-title="Hop limit: 64" data-tip="Elke router die het pakket doorstuurt, verlaagt het met één. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Hop limit: 64. Elke router die het pakket doorstuurt, verlaagt het met één. Wordt niet verstuurd met compressie."><i>40</i></span><span class="field" data-part="from ip" data-title="Bronadres: fe80::1" data-tip="Volgt uit het radioadres van de afzender, dat al in het frame staat. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Bronadres: fe80::1. Volgt uit het radioadres van de afzender, dat al in het frame staat. Wordt niet verstuurd met compressie."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="field" data-part="to ip" data-title="Doeladres: fe80::2" data-tip="Volgt uit het radioadres van de ontvanger. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Doeladres: fe80::2. Volgt uit het radioadres van de ontvanger. Wordt niet verstuurd met compressie."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+              </div>
+              <div class="bytes"><span class="field" data-part="mark version length next hop ip" data-title="De gecomprimeerde IPv6-header" data-tip="Deze twee bytes vervangen de 41 van de ongecomprimeerde versie." tabindex="0" role="img" aria-label="De gecomprimeerde IPv6-header. Deze twee bytes vervangen de 41 van de ongecomprimeerde versie."><i>7e</i><i>33</i></span>
+              </div>
+            </div>
+            <div class="group blue">
+              <p><b>UDP-header</b>
+                <span>8 naar 7 bytes</span>
+              </p>
+              <div class="bytes"><span class="field" data-part="sport" data-title="Bronpoort: 40000" data-tip="Waar een antwoord naartoe moet." tabindex="0" role="img" aria-label="Bronpoort: 40000. Waar een antwoord naartoe moet."><i>9c</i><i>40</i></span><span class="field" data-part="dport" data-title="Doelpoort: 40001" data-tip="Het programma op de ontvanger dat de boodschap krijgt." tabindex="0" role="img" aria-label="Doelpoort: 40001. Het programma op de ontvanger dat de boodschap krijgt."><i>9c</i><i>41</i></span><span class="field" data-part="ulen" data-title="Lengte: 21" data-tip="Hetzelfde getal als in de IPv6-header. Wordt niet verstuurd met compressie." tabindex="0" role="img" aria-label="Lengte: 21. Hetzelfde getal als in de IPv6-header. Wordt niet verstuurd met compressie."><i>00</i><i>15</i></span><span class="field" data-part="usum" data-title="UDP-checksum" data-tip="Dekt de boodschap en de volledige IPv6-adressen. Hij is in beide gelijk, dus kan de ontvanger nagaan of hij ze juist heeft opgebouwd." tabindex="0" role="img" aria-label="UDP-checksum. Dekt de boodschap en de volledige IPv6-adressen. Hij is in beide gelijk, dus kan de ontvanger nagaan of hij ze juist heeft opgebouwd."><i>6d</i><i>a4</i></span>
+              </div>
+              <div class="bytes"><span class="field" data-part="nhc" data-title="Gecomprimeerde UDP" data-tip="Kondigt een gecomprimeerde UDP-header aan, met beide poorten voluit." tabindex="0" role="img" aria-label="Gecomprimeerde UDP. Kondigt een gecomprimeerde UDP-header aan, met beide poorten voluit."><i>f0</i></span><span class="field" data-part="sport" data-title="Bronpoort: 40000" data-tip="Waar een antwoord naartoe moet."><i>9c</i><i>40</i></span><span class="field" data-part="dport" data-title="Doelpoort: 40001" data-tip="Het programma op de ontvanger dat de boodschap krijgt."><i>9c</i><i>41</i></span><span class="field" data-part="usum" data-title="UDP-checksum" data-tip="Dekt de boodschap en de volledige IPv6-adressen. Hij is in beide gelijk, dus kan de ontvanger nagaan of hij ze juist heeft opgebouwd."><i>6d</i><i>a4</i></span>
+              </div>
+            </div>
+            <div class="group green">
+              <p><b>Boodschap</b>
+                <span>13 bytes</span>
+              </p>
+              <div class="bytes"><span class="field" data-part="data" data-title="De boodschap, 13 bytes" data-tip="Eén byte per teken. 6LoWPAN raakt hem niet aan." tabindex="0" role="img" aria-label="De boodschap, 13 bytes. Eén byte per teken. 6LoWPAN raakt hem niet aan."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+              </div>
+              <div class="bytes"><span class="field" data-part="data" data-title="De boodschap, 13 bytes" data-tip="Eén byte per teken. 6LoWPAN raakt hem niet aan."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+              </div>
+            </div>
+            <div class="group radio">
+              <p><b>Radiochecksum</b>
+                <span>2 bytes</span>
+              </p>
+              <div class="bytes"><span class="field" data-part="check" data-title="Radiochecksum" data-tip="Berekend over het hele frame. De frames verschillen, dus de checksums ook." tabindex="0" role="img" aria-label="Radiochecksum. Berekend over het hele frame. De frames verschillen, dus de checksums ook."><i>15</i><i>04</i></span>
+              </div>
+              <div class="bytes"><span class="field" data-part="check" data-title="Radiochecksum" data-tip="Berekend over het hele frame. De frames verschillen, dus de checksums ook."><i>0b</i><i>7d</i></span>
+              </div>
+            </div>
+          </div>
+          <p class="note">smoltcp maakte beide pakketten, en de ontvanger las het gecomprimeerde juist. Rond het ongecomprimeerde pakket zijn de radioheader, de byte 41 en de checksum met de hand toegevoegd.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Twee bytes in plaats van veertig</h2>
+          <p>Veel van een IPv6-header is al bekend voor hij aankomt. De versie is altijd 6. De lengte volgt uit het radioframe. Tussen buren volgen zelfs de adressen van 16 bytes uit de radioadressen.</p>
+          <p>6LoWPAN laat dat dus allemaal weg, en stuurt 16 bits die de ontvanger vertellen hoe hij de header weer opbouwt. Dit zijn de bits van 7e 33 uit de boodschap hierboven.</p>
+          <div class="header-drawing explained">
+            <svg class="drawing across" viewBox="0 0 1200 226" role="group" aria-label="De velden van de IPv6-header, en de bits die ze vervangen">
+              <g data-part="field-0" data-title="Versie, 4 bits" data-tip="Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan." tabindex="0" role="img" aria-label="Versie, 4 bits. Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan.">
+                <path class="band pink" d="M0 84C0 130 0 130 0 176L124 176C124 130 13 130 13 84Z"></path>
+                <rect class="pink" rx="3" x="0" y="36" width="13" height="48"></rect>
+                <rect class="pink" x="0" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="20" y="210" text-anchor="middle">0</text>
+                <rect class="pink" x="42" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="62" y="210" text-anchor="middle">1</text>
+                <rect class="pink" x="84" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="104" y="210" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-1" data-title="Traffic class, flow label, 28 bits" data-tip="Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits." tabindex="0" role="img" aria-label="Traffic class, flow label, 28 bits. Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits.">
+                <path class="band pink" d="M15 84C15 130 190 130 190 176L272 176C272 130 118.2 130 118.2 84Z"></path>
+                <rect class="pink" rx="3" x="15" y="36" width="103.2" height="48"></rect>
+                <rect class="pink" x="190" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="210" y="210" text-anchor="middle">1</text>
+                <rect class="pink" x="232" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="252" y="210" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-2" data-title="Lengte, 2 bytes" data-tip="Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe." tabindex="0" role="img" aria-label="Lengte, 2 bytes. Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe.">
+                <path class="band pink" d="M120.2 84C120.2 130 340 130 340 176L340 176C340 130 178.3 130 178.3 84Z"></path>
+                <rect class="pink" rx="3" x="120.2" y="36" width="58.1" height="48"></rect>
+              </g>
+              <g data-part="field-3" data-title="Next header, 1 byte" data-tip="Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is." tabindex="0" role="img" aria-label="Next header, 1 byte. Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is.">
+                <path class="band pink" d="M180.3 84C180.3 130 475 130 475 176L515 176C515 130 208.4 130 208.4 84Z"></path>
+                <rect class="pink" rx="3" x="180.3" y="36" width="28.1" height="48"></rect>
+                <rect class="pink" x="475" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="495" y="210" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-4" data-title="Hop limit, 1 byte" data-tip="Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd." tabindex="0" role="img" aria-label="Hop limit, 1 byte. Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd.">
+                <path class="band pink" d="M210.4 84C210.4 130 600 130 600 176L682 176C682 130 238.4 130 238.4 84Z"></path>
+                <rect class="pink" rx="3" x="210.4" y="36" width="28.1" height="48"></rect>
+                <rect class="pink" x="600" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="620" y="210" text-anchor="middle">1</text>
+                <rect class="pink" x="642" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="662" y="210" text-anchor="middle">0</text>
+              </g>
+              <g data-part="field-5" data-title="Bronadres, 16 bytes" data-tip="fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader." tabindex="0" role="img" aria-label="Bronadres, 16 bytes. fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader.">
+                <path class="band pink" d="M240.4 84C240.4 130 710 130 710 176L876 176C876 130 719.2 130 719.2 84Z"></path>
+                <rect class="pink" rx="3" x="240.4" y="36" width="478.8" height="48"></rect>
+                <rect class="pink" x="710" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="730" y="210" text-anchor="middle">0</text>
+                <rect class="pink" x="752" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="772" y="210" text-anchor="middle">0</text>
+                <rect class="pink" x="794" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="814" y="210" text-anchor="middle">1</text>
+                <rect class="pink" x="836" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="856" y="210" text-anchor="middle">1</text>
+                <text class="on-pink" x="479.8" y="67" text-anchor="middle">Bronadres 
+                  <tspan class="count">16</tspan>
+                </text>
+              </g>
+              <g data-part="field-6" data-title="Doeladres, 16 bytes" data-tip="fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger." tabindex="0" role="img" aria-label="Doeladres, 16 bytes. fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger.">
+                <path class="band pink" d="M721.2 84C721.2 130 955 130 955 176L1121 176C1121 130 1200 130 1200 84Z"></path>
+                <rect class="pink" rx="3" x="721.2" y="36" width="478.8" height="48"></rect>
+                <rect class="pink" x="955" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="975" y="210" text-anchor="middle">0</text>
+                <rect class="pink" x="997" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="1017" y="210" text-anchor="middle">0</text>
+                <rect class="pink" x="1039" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="1059" y="210" text-anchor="middle">1</text>
+                <rect class="pink" x="1081" y="176" width="40" height="50" rx="3"></rect>
+                <text class="bit" x="1101" y="210" text-anchor="middle">1</text>
+                <text class="on-pink" x="960.6" y="67" text-anchor="middle">Doeladres 
+                  <tspan class="count">16</tspan>
+                </text>
+              </g>
+              <text class="title" x="0" y="22">IPv6-header, 40 bytes</text>
+            </svg>
+            <svg class="drawing down" viewBox="0 0 150 696" role="group" aria-label="De velden van de IPv6-header, en de bits die ze vervangen">
+              <g data-part="field-0" data-title="Versie, 4 bits" data-tip="Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan." tabindex="0" role="img" aria-label="Versie, 4 bits. Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan.">
+                <path class="band pink" d="M40 0C61 0 61 31 82 31L82 61C61 61 61 6.7 40 6.7Z"></path>
+                <rect class="pink" rx="3" x="0" y="0" width="40" height="6.7"></rect>
+                <rect class="pink" x="82" y="31" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="52" text-anchor="middle">0</text>
+                <rect class="pink" x="99" y="31" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="106.5" y="52" text-anchor="middle">1</text>
+                <rect class="pink" x="116" y="31" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="123.5" y="52" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-1" data-title="Traffic class, flow label, 28 bits" data-tip="Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits." tabindex="0" role="img" aria-label="Traffic class, flow label, 28 bits. Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits.">
+                <path class="band pink" d="M40 8.7C61 8.7 61 127 82 127L82 157C61 157 61 67.8 40 67.8Z"></path>
+                <rect class="pink" rx="3" x="0" y="8.7" width="40" height="59.1"></rect>
+                <rect class="pink" x="82" y="127" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="148" text-anchor="middle">1</text>
+                <rect class="pink" x="99" y="127" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="106.5" y="148" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-2" data-title="Lengte, 2 bytes" data-tip="Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe." tabindex="0" role="img" aria-label="Lengte, 2 bytes. Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe.">
+                <path class="band pink" d="M40 69.8C61 69.8 61 242 82 242L82 242C61 242 61 102.7 40 102.7Z"></path>
+                <rect class="pink" rx="3" x="0" y="69.8" width="40" height="32.9"></rect>
+              </g>
+              <g data-part="field-3" data-title="Next header, 1 byte" data-tip="Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is." tabindex="0" role="img" aria-label="Next header, 1 byte. Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is.">
+                <path class="band pink" d="M40 104.7C61 104.7 61 323 82 323L82 353C61 353 61 120.2 40 120.2Z"></path>
+                <rect class="pink" rx="3" x="0" y="104.7" width="40" height="15.5"></rect>
+                <rect class="pink" x="82" y="323" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="344" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-4" data-title="Hop limit, 1 byte" data-tip="Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd." tabindex="0" role="img" aria-label="Hop limit, 1 byte. Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd.">
+                <path class="band pink" d="M40 122.2C61 122.2 61 405 82 405L82 435C61 435 61 137.6 40 137.6Z"></path>
+                <rect class="pink" rx="3" x="0" y="122.2" width="40" height="15.5"></rect>
+                <rect class="pink" x="82" y="405" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="426" text-anchor="middle">1</text>
+                <rect class="pink" x="99" y="405" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="106.5" y="426" text-anchor="middle">0</text>
+              </g>
+              <g data-part="field-5" data-title="Bronadres, 16 bytes" data-tip="fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader." tabindex="0" role="img" aria-label="Bronadres, 16 bytes. fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader.">
+                <path class="band pink" d="M40 139.6C61 139.6 61 501 82 501L82 531C61 531 61 416.8 40 416.8Z"></path>
+                <rect class="pink" rx="3" x="0" y="139.6" width="40" height="277.2"></rect>
+                <rect class="pink" x="82" y="501" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="522" text-anchor="middle">0</text>
+                <rect class="pink" x="99" y="501" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="106.5" y="522" text-anchor="middle">0</text>
+                <rect class="pink" x="116" y="501" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="123.5" y="522" text-anchor="middle">1</text>
+                <rect class="pink" x="133" y="501" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="140.5" y="522" text-anchor="middle">1</text>
+              </g>
+              <g data-part="field-6" data-title="Doeladres, 16 bytes" data-tip="fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger." tabindex="0" role="img" aria-label="Doeladres, 16 bytes. fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger.">
+                <path class="band pink" d="M40 418.8C61 418.8 61 621 82 621L82 651C61 651 61 696 40 696Z"></path>
+                <rect class="pink" rx="3" x="0" y="418.8" width="40" height="277.2"></rect>
+                <rect class="pink" x="82" y="621" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="89.5" y="642" text-anchor="middle">0</text>
+                <rect class="pink" x="99" y="621" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="106.5" y="642" text-anchor="middle">0</text>
+                <rect class="pink" x="116" y="621" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="123.5" y="642" text-anchor="middle">1</text>
+                <rect class="pink" x="133" y="621" width="15" height="30" rx="3"></rect>
+                <text class="bit" x="140.5" y="642" text-anchor="middle">1</text>
+              </g>
+            </svg>
+            <ol style="--across:minmax(0, 190fr) minmax(0, 150fr) minmax(0, 135fr) minmax(0, 125fr) minmax(0, 110fr) minmax(0, 245fr) minmax(0, 245fr);--down:92px 100px 100px 92px 72px 120px 120px">
+              <li data-part="field-0" data-title="Versie, 4 bits" data-tip="Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan."><b>Versie</b><span>Zegt: dit is gecomprimeerde IPv6</span></li>
+              <li data-part="field-1" data-title="Traffic class, flow label, 28 bits" data-tip="Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits."><b>Traffic class, flow label</b><span>Allebei nul</span></li>
+              <li data-part="field-2" data-title="Lengte, 2 bytes" data-tip="Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe."><b>Lengte</b><span>Niet verstuurd: volgt uit het frame</span></li>
+              <li data-part="field-3" data-title="Next header, 1 byte" data-tip="Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is."><b>Next header</b><span>Ook ingekort</span></li>
+              <li data-part="field-4" data-title="Hop limit, 1 byte" data-tip="Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd."><b>Hop limit</b><span>Is 64</span></li>
+              <li data-part="field-5" data-title="Bronadres, 16 bytes" data-tip="fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader."><b>Bronadres</b><span>Volgt uit het radioadres van de afzender</span></li>
+              <li data-part="field-6" data-title="Doeladres, 16 bytes" data-tip="fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger."><b>Doeladres</b><span>Volgt uit het radioadres van de ontvanger</span></li>
+            </ol>
+          </div>
+          <p class="note">Dit is het beste geval. Over meerdere hops heeft de header minstens 7 bytes nodig, volgens <a href="https://www.rfc-editor.org/rfc/rfc6282#section-3">RFC 6282</a>.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Als een pakket niet past</h2>
+          <p>IPv6 verwacht dat elk netwerk pakketten van 1280 bytes aankan. Dat is tien keer meer dan één radioframe, dus knipt 6LoWPAN ze in fragmenten en voegt de ontvanger ze weer samen. Hier verstuurt smoltcp 1000 bytes data in 11 frames.</p>
+          <svg class="drawing explained across" viewBox="0 0 1200 304" role="group" aria-label="1000 bytes data, in 11 stukken van hoogstens 96 bytes. Elk stuk reist in een eigen radioframe, met eigen headers.">
+            <g data-part="piece-0" data-title="Frame 1 van 11, 124 bytes" data-tip="Bevat bytes 1 tot 88 van de data. De fragmentheader (4 bytes) zegt hoe groot het hele pakket is. Alleen dit frame heeft de IPv6-header (2) en UDP-header (7)." tabindex="0" role="img" aria-label="Frame 1 van 11, 124 bytes. Bevat bytes 1 tot 88 van de data. De fragmentheader (4 bytes) zegt hoe groot het hele pakket is. Alleen dit frame heeft de IPv6-header (2) en UDP-header (7).">
+              <path class="band green" d="M182.2 96C182.2 151 28.4 151 28.4 206L101.9 206C101.9 151 253.7 151 253.7 96Z"></path>
+              <rect class="green" rx="3" x="182.2" y="36" width="71.5" height="60"></rect>
+              <rect class="radio" x="0" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="17.5" y="206" width="4.4" height="60"></rect>
+              <rect class="blue" x="22.6" y="206" width="5.2" height="60"></rect>
+              <rect class="green" x="28.4" y="206" width="72.9" height="60"></rect>
+              <rect class="radio" x="101.9" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="217.9" y="72" text-anchor="middle">88</text>
+            </g>
+            <g data-part="piece-1" data-title="Frame 2 van 11, 124 bytes" data-tip="Bevat bytes 89 tot 184 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past." tabindex="0" role="img" aria-label="Frame 2 van 11, 124 bytes. Bevat bytes 89 tot 184 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M255.7 96C255.7 151 135.4 151 135.4 206L215.6 206C215.6 151 333.9 151 333.9 96Z"></path>
+              <rect class="green" rx="3" x="255.7" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="113.6" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="131.2" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="135.4" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="215.6" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="294.8" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-2" data-title="Frame 3 van 11, 124 bytes" data-tip="Bevat bytes 185 tot 280 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M335.9 96C335.9 151 249 151 249 206L329.2 206C329.2 151 414.2 151 414.2 96Z"></path>
+              <rect class="green" rx="3" x="335.9" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="227.3" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="244.8" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="249" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="329.2" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="375" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-3" data-title="Frame 4 van 11, 124 bytes" data-tip="Bevat bytes 281 tot 376 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M416.2 96C416.2 151 362.7 151 362.7 206L442.9 206C442.9 151 494.4 151 494.4 96Z"></path>
+              <rect class="green" rx="3" x="416.2" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="340.9" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="358.5" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="362.7" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="442.9" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="455.3" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-4" data-title="Frame 5 van 11, 124 bytes" data-tip="Bevat bytes 377 tot 472 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M496.4 96C496.4 151 476.3 151 476.3 206L556.5 206C556.5 151 574.6 151 574.6 96Z"></path>
+              <rect class="green" rx="3" x="496.4" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="454.6" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="472.1" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="476.3" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="556.5" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="535.5" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-5" data-title="Frame 6 van 11, 124 bytes" data-tip="Bevat bytes 473 tot 568 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M576.6 96C576.6 151 590 151 590 206L670.2 206C670.2 151 654.8 151 654.8 96Z"></path>
+              <rect class="green" rx="3" x="576.6" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="568.2" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="585.8" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="590" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="670.2" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="615.7" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-6" data-title="Frame 7 van 11, 124 bytes" data-tip="Bevat bytes 569 tot 664 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M656.8 96C656.8 151 703.6 151 703.6 206L783.8 206C783.8 151 735 151 735 96Z"></path>
+              <rect class="green" rx="3" x="656.8" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="681.9" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="699.4" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="703.6" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="783.8" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="695.9" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-7" data-title="Frame 8 van 11, 124 bytes" data-tip="Bevat bytes 665 tot 760 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M737 96C737 151 817.3 151 817.3 206L897.5 206C897.5 151 815.3 151 815.3 96Z"></path>
+              <rect class="green" rx="3" x="737" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="795.5" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="813.1" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="817.3" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="897.5" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="776.2" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-8" data-title="Frame 9 van 11, 124 bytes" data-tip="Bevat bytes 761 tot 856 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M817.3 96C817.3 151 930.9 151 930.9 206L1011.1 206C1011.1 151 895.5 151 895.5 96Z"></path>
+              <rect class="green" rx="3" x="817.3" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="909.2" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="926.7" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="930.9" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="1011.1" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="856.4" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-9" data-title="Frame 10 van 11, 124 bytes" data-tip="Bevat bytes 857 tot 952 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M897.5 96C897.5 151 1044.6 151 1044.6 206L1124.8 206C1124.8 151 975.7 151 975.7 96Z"></path>
+              <rect class="green" rx="3" x="897.5" y="36" width="78.2" height="60"></rect>
+              <rect class="radio" x="1022.8" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="1040.4" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="1044.6" y="206" width="79.6" height="60"></rect>
+              <rect class="radio" x="1124.8" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="936.6" y="72" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-10" data-title="Frame 11 van 11, 76 bytes" data-tip="Bevat bytes 953 tot 1000 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past." tabindex="0" role="img" aria-label="Frame 11 van 11, 76 bytes. Bevat bytes 953 tot 1000 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M977.7 96C977.7 151 1158.2 151 1158.2 206L1198.3 206C1198.3 151 1015.8 151 1015.8 96Z"></path>
+              <rect class="green" rx="3" x="977.7" y="36" width="38.1" height="60"></rect>
+              <rect class="radio" x="1136.5" y="206" width="16.9" height="60"></rect>
+              <rect class="pink" x="1154" y="206" width="3.6" height="60"></rect>
+              <rect class="green" x="1158.2" y="206" width="39.5" height="60"></rect>
+              <rect class="radio" x="1198.3" y="206" width="1.1" height="60"></rect>
+              <text class="on-green" x="996.8" y="72" text-anchor="middle">48</text>
+            </g>
+            <text class="title" x="182.2" y="22">1000 bytes data</text>
+            <text class="title" x="0" y="296">11 radioframes</text>
+          </svg>
+          <svg class="drawing explained down" viewBox="0 0 335 890" role="group" aria-label="1000 bytes data, in 11 stukken van hoogstens 96 bytes. Elk stuk reist in een eigen radioframe, met eigen headers.">
+            <g data-part="piece-0" data-title="Frame 1 van 11, 124 bytes" data-tip="Bevat bytes 1 tot 88 van de data. De fragmentheader (4 bytes) zegt hoe groot het hele pakket is. Alleen dit frame heeft de IPv6-header (2) en UDP-header (7)." tabindex="0" role="img" aria-label="Frame 1 van 11, 124 bytes. Bevat bytes 1 tot 88 van de data. De fragmentheader (4 bytes) zegt hoe groot het hele pakket is. Alleen dit frame heeft de IPv6-header (2) en UDP-header (7).">
+              <path class="band green" d="M108 158.6C157 158.6 157 48.4 206 48.4L206 101.1C157 101.1 157 209.3 108 209.3Z"></path>
+              <rect class="green" rx="3" x="0" y="158.6" width="108" height="50.7"></rect>
+              <rect class="radio" x="206" y="28" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="40.6" width="108" height="3"></rect>
+              <rect class="blue" x="206" y="44.2" width="108" height="3.6"></rect>
+              <rect class="green" x="206" y="48.4" width="108" height="52.1"></rect>
+              <rect class="radio" x="206" y="101.1" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="188.9" text-anchor="middle">88</text>
+            </g>
+            <g data-part="piece-1" data-title="Frame 2 van 11, 124 bytes" data-tip="Bevat bytes 89 tot 184 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past." tabindex="0" role="img" aria-label="Frame 2 van 11, 124 bytes. Bevat bytes 89 tot 184 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 211.3C157 211.3 157 125 206 125L206 182.5C157 182.5 157 266.8 108 266.8Z"></path>
+              <rect class="green" rx="3" x="0" y="211.3" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="109.4" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="122" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="125" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="182.5" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="244" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-2" data-title="Frame 3 van 11, 124 bytes" data-tip="Bevat bytes 185 tot 280 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 268.8C157 268.8 157 206.5 206 206.5L206 264C157 264 157 324.2 108 324.2Z"></path>
+              <rect class="green" rx="3" x="0" y="268.8" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="190.9" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="203.5" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="206.5" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="264" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="301.5" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-3" data-title="Frame 4 van 11, 124 bytes" data-tip="Bevat bytes 281 tot 376 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 326.2C157 326.2 157 287.9 206 287.9L206 345.4C157 345.4 157 381.7 108 381.7Z"></path>
+              <rect class="green" rx="3" x="0" y="326.2" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="272.3" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="284.9" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="287.9" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="345.4" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="359" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-4" data-title="Frame 5 van 11, 124 bytes" data-tip="Bevat bytes 377 tot 472 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 383.7C157 383.7 157 369.4 206 369.4L206 426.9C157 426.9 157 439.2 108 439.2Z"></path>
+              <rect class="green" rx="3" x="0" y="383.7" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="353.8" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="366.4" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="369.4" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="426.9" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="416.5" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-5" data-title="Frame 6 van 11, 124 bytes" data-tip="Bevat bytes 473 tot 568 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 441.2C157 441.2 157 450.8 206 450.8L206 508.3C157 508.3 157 496.7 108 496.7Z"></path>
+              <rect class="green" rx="3" x="0" y="441.2" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="435.2" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="447.8" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="450.8" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="508.3" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="474" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-6" data-title="Frame 7 van 11, 124 bytes" data-tip="Bevat bytes 569 tot 664 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 498.7C157 498.7 157 532.3 206 532.3L206 589.8C157 589.8 157 554.2 108 554.2Z"></path>
+              <rect class="green" rx="3" x="0" y="498.7" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="516.7" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="529.3" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="532.3" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="589.8" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="531.5" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-7" data-title="Frame 8 van 11, 124 bytes" data-tip="Bevat bytes 665 tot 760 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 556.2C157 556.2 157 613.7 206 613.7L206 671.2C157 671.2 157 611.7 108 611.7Z"></path>
+              <rect class="green" rx="3" x="0" y="556.2" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="598.1" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="610.7" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="613.7" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="671.2" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="589" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-8" data-title="Frame 9 van 11, 124 bytes" data-tip="Bevat bytes 761 tot 856 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 613.7C157 613.7 157 695.2 206 695.2L206 752.7C157 752.7 157 669.2 108 669.2Z"></path>
+              <rect class="green" rx="3" x="0" y="613.7" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="679.6" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="692.2" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="695.2" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="752.7" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="646.5" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-9" data-title="Frame 10 van 11, 124 bytes" data-tip="Bevat bytes 857 tot 952 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 671.2C157 671.2 157 776.6 206 776.6L206 834.1C157 834.1 157 726.7 108 726.7Z"></path>
+              <rect class="green" rx="3" x="0" y="671.2" width="108" height="55.5"></rect>
+              <rect class="radio" x="206" y="761" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="773.6" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="776.6" width="108" height="56.9"></rect>
+              <rect class="radio" x="206" y="834.1" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="703.9" text-anchor="middle">96</text>
+            </g>
+            <g data-part="piece-10" data-title="Frame 11 van 11, 76 bytes" data-tip="Bevat bytes 953 tot 1000 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past." tabindex="0" role="img" aria-label="Frame 11 van 11, 76 bytes. Bevat bytes 953 tot 1000 van de data. De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.">
+              <path class="band green" d="M108 728.7C157 728.7 157 858.1 206 858.1L206 886.8C157 886.8 157 755.4 108 755.4Z"></path>
+              <rect class="green" rx="3" x="0" y="728.7" width="108" height="26.7"></rect>
+              <rect class="radio" x="206" y="842.5" width="108" height="12"></rect>
+              <rect class="pink" x="206" y="855.1" width="108" height="2.4"></rect>
+              <rect class="green" x="206" y="858.1" width="108" height="28.1"></rect>
+              <rect class="radio" x="206" y="886.8" width="108" height="1"></rect>
+              <text class="on-green" x="54" y="747.1" text-anchor="middle">48</text>
+            </g>
+            <text class="title" x="0" y="18">1000 bytes</text>
+            <text class="title" x="206" y="18">11 frames</text>
+          </svg>
+          <ul class="legend">
+            <li class="green"><i></i> data</li>
+            <li class="radio"><i></i> radioheader en checksum</li>
+            <li class="pink"><i></i> 6LoWPAN: fragmentnummer en gecomprimeerde IPv6-header</li>
+            <li class="blue"><i></i> gecomprimeerde UDP-header</li>
+          </ul>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <div>
+            <h2>Wat ik aan smoltcp toevoegde</h2>
+            <p>Elke stap is een pull request die je op GitHub kunt nalezen, met de discussie erbij.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <time class="years" datetime="2021-10">okt 2021</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/469">Ondersteuning voor IEEE 802.15.4 en 6LoWPAN, met headercompressie</a>
+            </li>
+            <li>
+              <time class="years" datetime="2021-11">nov 2021</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/566">Fuzztests voor de gecomprimeerde headers</a>
+            </li>
+            <li>
+              <time class="years" datetime="2022-06">jun 2022</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/580">Fragmentatie en reassemblage</a>
+            </li>
+            <li>
+              <time class="years" datetime="2022-07">jul 2022</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/636">Een bredere fuzztest, en oplossingen voor de fouten die hij vond</a>
+            </li>
+            <li>
+              <time class="years" datetime="2022-10">okt 2022</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/687">Adrescontexten, om meer adressen te kunnen inkorten</a>
+            </li>
+            <li>
+              <time class="years" datetime="2023-08">aug 2023</time><a href="https://github.com/smoltcp-rs/smoltcp/pull/829">Compressie van IPv6-extensieheaders</a>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Probeer het zelf</h2>
+          <p>Bij smoltcp zit een voorbeeld dat 6LoWPAN op Linux draait, met gesimuleerde radio’s.</p>
+          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs">Open het voorbeeld</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan">Lees de 6LoWPAN-code</a><a href="/nl/6lowpan-ghc/">Hoe 6LoWPAN-GHC werkt</a><a href="/nl/rpl/">Hoe RPL werkt</a>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <h2>Referenties</h2>
+          <ol class="references">
+            <li><a href="https://www.rfc-editor.org/rfc/rfc4944" lang="en">Transmission of IPv6 Packets over IEEE 802.15.4 Networks</a><span>RFC 4944, 2007</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6282" lang="en">Compression Format for IPv6 Datagrams over IEEE 802.15.4-Based Networks</a><span>RFC 6282, 2011</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8200" lang="en">Internet Protocol, Version 6 (IPv6) Specification</a><span>RFC 8200, 2017</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc768" lang="en">User Datagram Protocol</a><span>RFC 768, 1980</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc4291" lang="en">IP Version 6 Addressing Architecture</a><span>RFC 4291, 2006</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <script src="/script.js"></script>
+    <script>
+      try {
+        const referrer = sessionStorage.getItem('referrer');
+        sessionStorage.removeItem('referrer');
+        if (referrer) window.goatcounter = { referrer };
+      } catch {}
+    </script>
+    <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/tips.js"></script>
+  </body>
+</html>

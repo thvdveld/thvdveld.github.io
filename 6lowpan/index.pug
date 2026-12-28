@@ -1,0 +1,302 @@
+//-
+  The page about 6LoWPAN in smoltcp: /6lowpan/, /nl/6lowpan/ and /fr/6lowpan/.
+
+  The byte counts are measured: smoltcp (commit 9061cfc) sent a UDP message from port 40000 to 40001,
+  between two neighbours with 8-byte radio addresses. The uncompressed frame is calculated from RFC 4944.
+include ../article.pug
+
+-
+  const path = lang => `${home(lang)}6lowpan/`;
+  const title = t(
+    '6LoWPAN in Rust: IPv6 over small radios, in smoltcp',
+    '6LoWPAN in Rust: IPv6 over kleine radio’s, in smoltcp',
+    '6LoWPAN en Rust : IPv6 sur de petites radios, dans smoltcp'
+  );
+  const description = t(
+    'How 6LoWPAN shrinks 48 bytes of IPv6 and UDP headers to 9 and splits large packets, and what Thibaut Vandervelden built for it in smoltcp.',
+    'Hoe 6LoWPAN 48 bytes aan IPv6- en UDP-headers verkleint tot 9 en grote pakketten opsplitst, en wat Thibaut Vandervelden ervoor bouwde in smoltcp.',
+    'Comment 6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9 et découpe les grands paquets, et ce que Thibaut Vandervelden a réalisé dans smoltcp.'
+  );
+  const structuredData = article(path, title, description, ['6LoWPAN', 'IPv6', 'IEEE 802.15.4', 'smoltcp', 'Rust']);
+
+  // One frame of 127 bytes. The last two are the radio checksum.
+  const names = {
+    radio: t('radio header', 'radioheader', 'en-tête radio'), ip: t('IPv6 header', 'IPv6-header', 'en-tête IPv6'),
+    udp: 'UDP', data: t('data', 'data', 'données'), check: '',
+  };
+  const frame = [['radio', 'radio', 21, 21], ['ip', 'pink', 41, 2], ['udp', 'blue', 8, 7], ['data', 'green', 55, 95], ['check', 'radio', 2, 2]];
+
+  const about = {
+    radio: [t('Radio header, 21 bytes', 'Radioheader, 21 bytes', 'En-tête radio, 21 octets'), t('Holds the radio addresses of the sender and the receiver, 8 bytes each. 6LoWPAN does not shrink it, but gets the IPv6 addresses from it.', 'Bevat de radioadressen van de afzender en de ontvanger, elk 8 bytes. 6LoWPAN verkleint hem niet, maar haalt er de IPv6-adressen uit.', 'Contient les adresses radio de l’expéditeur et du destinataire, 8 octets chacune. 6LoWPAN ne le réduit pas, mais en tire les adresses IPv6.')],
+    ip: [t('IPv6 header, from 41 to 2 bytes', 'IPv6-header, van 41 naar 2 bytes', 'En-tête IPv6, de 41 à 2 octets'), t('Uncompressed: 40 bytes, and one byte that announces them. Compressed: two bytes that say how to rebuild the header.', 'Ongecomprimeerd: 40 bytes, en één byte die ze aankondigt. Gecomprimeerd: twee bytes die zeggen hoe de header weer wordt opgebouwd.', 'Sans compression : 40 octets, et un octet qui les annonce. Avec : deux octets qui disent comment reconstruire l’en-tête.')],
+    udp: [t('UDP header, from 8 to 7 bytes', 'UDP-header, van 8 naar 7 bytes', 'En-tête UDP, de 8 à 7 octets'), t('The length (2 bytes) is left out. One new byte says how the ports are written. The ports and the checksum stay.', 'De lengte (2 bytes) valt weg. Eén nieuwe byte zegt hoe de poorten geschreven zijn. De poorten en de checksum blijven.', 'La longueur (2 octets) disparaît. Un nouvel octet dit comment les ports sont écrits. Les ports et la somme de contrôle restent.')],
+    data: [t('Data, from 55 to 95 bytes', 'Data, van 55 naar 95 bytes', 'Données, de 55 à 95 octets'), t('The room for the message itself: 73% more in the same frame.', 'De plaats voor de boodschap zelf: 73% meer in hetzelfde frame.', 'La place pour le message même : 73 % de plus dans la même trame.')],
+    check: [t('Radio checksum, 2 bytes', 'Radiochecksum, 2 bytes', 'Somme de contrôle radio, 2 octets'), t('With it, the receiver notices when a frame got damaged on the way.', 'Hiermee merkt de ontvanger dat een frame onderweg beschadigd is.', 'Elle permet au destinataire de voir qu’une trame a été abîmée en route.')],
+  };
+
+  // The same message as smoltcp sends it: [key, uncompressed, compressed, title, text]
+  const field = (key, before, after, title, text) => ({ key, before: before.split(' ').filter(Boolean), after: after.split(' ').filter(Boolean), title, text });
+  const gone = t('Not sent when compressed.', 'Wordt niet verstuurd met compressie.', 'Pas envoyé avec la compression.');
+  const message = [
+    { name: t('Radio header', 'Radioheader', 'En-tête radio'), colour: 'radio', fields: [
+      field('control', '41 cc', '41 cc', t('Frame control', 'Frame control', 'Frame control'), t('A data frame, with radio addresses of 8 bytes.', 'Een dataframe, met radioadressen van 8 bytes.', 'Une trame de données, avec des adresses radio de 8 octets.')),
+      field('sequence', 'b3', 'b3', t('Sequence number', 'Volgnummer', 'Numéro de séquence'), t('Goes up by one with each frame.', 'Gaat met elk frame één omhoog.', 'Augmente de un à chaque trame.')),
+      field('pan', 'ef be', 'ef be', t('Network 0xbeef', 'Netwerk 0xbeef', 'Réseau 0xbeef'), t('Radios on the same channel ignore frames from other networks. The bytes are sent in reverse order.', 'Radio’s op hetzelfde kanaal negeren frames van andere netwerken. De bytes gaan in omgekeerde volgorde.', 'Les radios du même canal ignorent les trames des autres réseaux. Les octets sont envoyés en ordre inverse.')),
+      field('to', '02 00 00 00 00 00 00 02', '02 00 00 00 00 00 00 02', t('Radio address of the receiver', 'Radioadres van de ontvanger', 'Adresse radio du destinataire'), t('The IPv6 address of the receiver is built from these 8 bytes.', 'Het IPv6-adres van de ontvanger wordt uit deze 8 bytes opgebouwd.', 'L’adresse IPv6 du destinataire est construite à partir de ces 8 octets.')),
+      field('from', '01 00 00 00 00 00 00 02', '01 00 00 00 00 00 00 02', t('Radio address of the sender', 'Radioadres van de afzender', 'Adresse radio de l’expéditeur'), t('The IPv6 address of the sender is built from these 8 bytes, with one bit flipped: 02 becomes 00.', 'Het IPv6-adres van de afzender wordt uit deze 8 bytes opgebouwd, met één bit omgekeerd: 02 wordt 00.', 'L’adresse IPv6 de l’expéditeur est construite à partir de ces 8 octets, avec un bit inversé : 02 devient 00.')),
+    ] },
+    { name: t('IPv6 header', 'IPv6-header', 'En-tête IPv6'), colour: 'pink', fields: [
+      field('mark ip', '41', '', t('IPv6 follows', 'IPv6 volgt', 'IPv6 suit'), t('Tells the receiver that an uncompressed IPv6 header comes next.', 'Zegt de ontvanger dat er een ongecomprimeerde IPv6-header volgt.', 'Annonce au destinataire un en-tête IPv6 non compressé.')),
+      field('version ip', '60 00 00 00', '', t('Version, traffic class, flow label', 'Versie, traffic class, flow label', 'Version, traffic class, flow label'), t('Version 6, and the rest is zero.', 'Versie 6, en de rest is nul.', 'Version 6, et le reste est à zéro.') + ' ' + gone),
+      field('length ip', '00 15', '', t('Length: 21', 'Lengte: 21', 'Longueur : 21'), t('8 bytes of UDP header and 13 of message.', '8 bytes UDP-header en 13 bytes boodschap.', '8 octets d’en-tête UDP et 13 de message.') + ' ' + gone),
+      field('next ip', '11', '', t('Next header: UDP', 'Next header: UDP', 'Next header : UDP'), t('Hexadecimal 11 is 17, the number of UDP.', 'Hexadecimaal 11 is 17, het nummer van UDP.', '11 en hexadécimal vaut 17, le numéro d’UDP.') + ' ' + gone),
+      field('hop ip', '40', '', t('Hop limit: 64', 'Hop limit: 64', 'Hop limit : 64'), t('Each router that forwards the packet lowers it by one.', 'Elke router die het pakket doorstuurt, verlaagt het met één.', 'Chaque routeur qui transmet le paquet la diminue de un.') + ' ' + gone),
+      field('from ip', 'fe 80 00 00 00 00 00 00 00 00 00 00 00 00 00 01', '', t('Source address: fe80::1', 'Bronadres: fe80::1', 'Adresse source : fe80::1'), t('Follows from the radio address of the sender, which is in the frame already.', 'Volgt uit het radioadres van de afzender, dat al in het frame staat.', 'Se déduit de l’adresse radio de l’expéditeur, déjà présente dans la trame.') + ' ' + gone),
+      field('to ip', 'fe 80 00 00 00 00 00 00 00 00 00 00 00 00 00 02', '', t('Destination address: fe80::2', 'Doeladres: fe80::2', 'Adresse de destination : fe80::2'), t('Follows from the radio address of the receiver.', 'Volgt uit het radioadres van de ontvanger.', 'Se déduit de l’adresse radio du destinataire.') + ' ' + gone),
+      field('mark version length next hop ip', '', '7e 33', t('The compressed IPv6 header', 'De gecomprimeerde IPv6-header', 'L’en-tête IPv6 compressé'), t('These two bytes replace the 41 of the uncompressed version.', 'Deze twee bytes vervangen de 41 van de ongecomprimeerde versie.', 'Ces deux octets remplacent les 41 de la version non compressée.')),
+    ] },
+    { name: t('UDP header', 'UDP-header', 'En-tête UDP'), colour: 'blue', fields: [
+      field('nhc', '', 'f0', t('Compressed UDP', 'Gecomprimeerde UDP', 'UDP compressé'), t('Announces a compressed UDP header, with both ports written in full.', 'Kondigt een gecomprimeerde UDP-header aan, met beide poorten voluit.', 'Annonce un en-tête UDP compressé, avec les deux ports en entier.')),
+      field('sport', '9c 40', '9c 40', t('Source port: 40000', 'Bronpoort: 40000', 'Port source : 40000'), t('Where an answer should go.', 'Waar een antwoord naartoe moet.', 'Où envoyer une réponse.')),
+      field('dport', '9c 41', '9c 41', t('Destination port: 40001', 'Doelpoort: 40001', 'Port de destination : 40001'), t('The program on the receiver that gets the message.', 'Het programma op de ontvanger dat de boodschap krijgt.', 'Le programme du destinataire qui reçoit le message.')),
+      field('ulen', '00 15', '', t('Length: 21', 'Lengte: 21', 'Longueur : 21'), t('The same number as in the IPv6 header.', 'Hetzelfde getal als in de IPv6-header.', 'Le même nombre que dans l’en-tête IPv6.') + ' ' + gone),
+      field('usum', '6d a4', '6d a4', t('UDP checksum', 'UDP-checksum', 'Somme de contrôle UDP'), t('Covers the message and the full IPv6 addresses. It is the same in both, so the receiver can check that it rebuilt them correctly.', 'Dekt de boodschap en de volledige IPv6-adressen. Hij is in beide gelijk, dus kan de ontvanger nagaan of hij ze juist heeft opgebouwd.', 'Couvre le message et les adresses IPv6 complètes. Elle est identique des deux côtés : le destinataire peut donc vérifier qu’il les a bien reconstruites.')),
+    ] },
+    { name: t('Message', 'Boodschap', 'Message'), colour: 'green', text: '{"temp":21.5}', fields: [
+      field('data', '7b 22 74 65 6d 70 22 3a 32 31 2e 35 7d', '7b 22 74 65 6d 70 22 3a 32 31 2e 35 7d', t('The message, 13 bytes', 'De boodschap, 13 bytes', 'Le message, 13 octets'), t('One byte per character. 6LoWPAN does not touch it.', 'Eén byte per teken. 6LoWPAN raakt hem niet aan.', 'Un octet par caractère. 6LoWPAN n’y touche pas.')),
+    ] },
+    { name: t('Radio checksum', 'Radiochecksum', 'Somme de contrôle radio'), colour: 'radio', fields: [
+      field('check', '15 04', '0b 7d', t('Radio checksum', 'Radiochecksum', 'Somme de contrôle radio'), t('Calculated over the whole frame. The frames differ, so the checksums do too.', 'Berekend over het hele frame. De frames verschillen, dus de checksums ook.', 'Calculée sur toute la trame. Les trames diffèrent, donc les sommes aussi.')),
+    ] },
+  ];
+  const count = (group, side) => group.fields.reduce((sum, item) => sum + item[side].length, 0);
+
+  // The 40 bytes of an IPv6 header, and the bits 7e 33 that replace them (RFC 6282)
+  const fields = [
+    { size: .5, bits: '011', slot: 190, tall: 92, name: t('Version', 'Versie', 'Version'), text: t('Says: this is compressed IPv6', 'Zegt: dit is gecomprimeerde IPv6', 'Annonce de l’IPv6 compressé'), length: t('4 bits', '4 bits', '4 bits'), more: t('Always 6. The bits 011 announce a compressed IPv6 header instead.', 'Altijd 6. In de plaats kondigen de bits 011 een gecomprimeerde IPv6-header aan.', 'Toujours 6. À la place, les bits 011 annoncent un en-tête IPv6 compressé.') },
+    { size: 3.5, bits: '11', slot: 150, tall: 100, name: 'Traffic class, flow label', text: t('Both are zero', 'Allebei nul', 'Tous deux à zéro'), length: t('28 bits', '28 bits', '28 bits'), more: t('A priority, and a label for packets that belong together. Both are often zero, and then two bits are enough.', 'Een prioriteit, en een label voor pakketten die samenhoren. Vaak zijn ze allebei nul, en dan volstaan twee bits.', 'Une priorité, et une étiquette pour les paquets liés. Souvent, les deux sont à zéro, et deux bits suffisent.') },
+    { size: 2, bits: '', slot: 135, tall: 100, name: t('Length', 'Lengte', 'Longueur'), text: t('Not sent: the frame tells it', 'Niet verstuurd: volgt uit het frame', 'Pas envoyée : la trame la donne'), length: t('2 bytes', '2 bytes', '2 octets'), more: t('The number of bytes after the header. The receiver can count them in the radio frame.', 'Het aantal bytes na de header. De ontvanger kan ze tellen in het radioframe.', 'Le nombre d’octets après l’en-tête. Le destinataire peut les compter dans la trame radio.') },
+    { size: 1, bits: '1', slot: 125, tall: 92, name: 'Next header', text: t('Compressed as well', 'Ook ingekort', 'Compressé aussi'), length: t('1 byte', '1 byte', '1 octet'), more: t('Says what follows, here UDP. The bit 1 means that the next header is compressed too, and says itself what it is.', 'Zegt wat er volgt, hier UDP. De bit 1 betekent dat de volgende header ook gecomprimeerd is, en zelf zegt wat hij is.', 'Dit ce qui suit, ici UDP. Le bit 1 signifie que l’en-tête suivant est aussi compressé, et dit lui-même ce qu’il est.') },
+    { size: 1, bits: '10', slot: 110, tall: 72, name: 'Hop limit', text: t('It is 64', 'Is 64', 'Vaut 64'), length: t('1 byte', '1 byte', '1 octet'), more: t('Each router lowers it by one, so that no packet travels forever. The common values 1, 64 and 255 have a code of two bits. Others are sent in full.', 'Elke router verlaagt ze met één, zodat geen pakket eeuwig rondreist. De gangbare waarden 1, 64 en 255 hebben een code van twee bits. Andere worden voluit verstuurd.', 'Chaque routeur la diminue de un, pour qu’aucun paquet ne circule sans fin. Les valeurs courantes 1, 64 et 255 ont un code de deux bits. Les autres sont envoyées en entier.') },
+    { size: 16, bits: '0011', slot: 245, tall: 120, name: t('Source address', 'Bronadres', 'Adresse source'), text: t('Follows from the sender’s radio address', 'Volgt uit het radioadres van de afzender', 'Se déduit de l’adresse radio de l’expéditeur'), length: t('16 bytes', '16 bytes', '16 octets'), more: t('fe80::1, built from the radio address 02:00:00:00:00:00:00:01 of the sender. That address is in the radio header already.', 'fe80::1, opgebouwd uit het radioadres 02:00:00:00:00:00:00:01 van de afzender. Dat adres staat al in de radioheader.', 'fe80::1, construite à partir de l’adresse radio 02:00:00:00:00:00:00:01 de l’expéditeur, déjà présente dans l’en-tête radio.') },
+    { size: 16, bits: '0011', slot: 245, tall: 120, name: t('Destination address', 'Doeladres', 'Adresse de destination'), text: t('Follows from the receiver’s radio address', 'Volgt uit het radioadres van de ontvanger', 'Se déduit de l’adresse radio du destinataire'), length: t('16 bytes', '16 bytes', '16 octets'), more: t('fe80::2, built from the radio address 02:00:00:00:00:00:00:02 of the receiver.', 'fe80::2, opgebouwd uit het radioadres 02:00:00:00:00:00:00:02 van de ontvanger.', 'fe80::2, construite à partir de l’adresse radio 02:00:00:00:00:00:00:02 du destinataire.') },
+  ];
+
+  // 1000 bytes of data in 11 frames, as smoltcp sent them: data, then 6LoWPAN bytes (fragment and IPv6 header), then UDP
+  const pieces = [[88, 6, 7]].concat(Array(9).fill([96, 5, 0]), [[48, 5, 0]]);
+
+  const work = [
+    ['2021-10', 469, t('Support for IEEE 802.15.4 and 6LoWPAN, with header compression', 'Ondersteuning voor IEEE 802.15.4 en 6LoWPAN, met headercompressie', 'Prise en charge d’IEEE 802.15.4 et de 6LoWPAN, avec compression des en-têtes')],
+    ['2021-11', 566, t('Fuzz tests for the compressed headers', 'Fuzztests voor de gecomprimeerde headers', 'Tests de fuzzing pour les en-têtes compressés')],
+    ['2022-06', 580, t('Fragmentation and reassembly', 'Fragmentatie en reassemblage', 'Fragmentation et réassemblage')],
+    ['2022-07', 636, t('A wider fuzz test, and fixes for the bugs it found', 'Een bredere fuzztest, en oplossingen voor de fouten die hij vond', 'Un fuzzing plus large, et la correction des bugs trouvés')],
+    ['2022-10', 687, t('Address contexts, so that more addresses can be shortened', 'Adrescontexten, om meer adressen te kunnen inkorten', 'Contextes d’adresses, pour raccourcir davantage d’adresses')],
+    ['2023-08', 829, t('Compression of IPv6 extension headers', 'Compressie van IPv6-extensieheaders', 'Compression des en-têtes d’extension IPv6')],
+  ];
+
+mixin frameDrawing(down)
+  -
+    const scale = down ? 4.7 : 1200 / 127, start = down ? 30 : 0;
+    const v = down ? [0, 108, 206, 314] : [36, 108, 214, 286], thick = down ? 108 : 72;
+    const a = place(frame.map(part => part[2]), scale, start), b = place(frame.map(part => part[3]), scale, start);
+  svg.drawing.explained(class=down ? 'down' : 'across' viewBox=down ? '0 0 335 630' : '0 0 1200 322' role="group" aria-label=t(
+    'Without compression: 23 bytes for the radio, 41 for IPv6, 8 for UDP and 55 for data. With compression: 23, 2, 7 and 95.',
+    'Zonder compressie: 23 bytes voor de radio, 41 voor IPv6, 8 voor UDP en 55 voor data. Met compressie: 23, 2, 7 en 95.',
+    'Sans compression : 23 octets pour la radio, 41 pour IPv6, 8 pour UDP et 55 pour les données. Avec compression : 23, 2, 7 et 95.'
+  ))
+    each part, i in frame
+      g&attributes(explain(part[0], about[part[0]][0], about[part[0]][1], true))
+        path.band(class=part[1] d=band(down, a[i], b[i], v[1], v[2]))
+        each bar, row in [a, b]
+          - const size = part[2 + row], at = bar[i], middle = (at[0] + at[1]) / 2, room = at[1] - at[0], across = row ? v[2] : v[0];
+          +segment(down, part[1], at, across, thick)
+          if down
+            if room > 44
+              text(class='on-' + part[1] x=across + 54 y=round(middle - 4) text-anchor="middle")
+                tspan.count= size
+                tspan(x=across + 54 dy="1.25em")= names[part[0]]
+            else if room > 24
+              text(class='on-' + part[1] x=across + 54 y=round(middle + 5) text-anchor="middle") #[tspan.count= size] #{names[part[0]]}
+            else if row
+              text(x="319" y=round(middle + 5))= size
+          else
+            text(class='on-' + part[1] x=round(middle) y=across + 43 text-anchor="middle")
+              tspan.count= size
+              if room > 60
+                |  #{names[part[0]]}
+    if down
+      text.title(x="0" y="18")= t('Without', 'Zonder', 'Sans')
+      text.title(x="206" y="18")= t('With', 'Met', 'Avec')
+    else
+      text.title(x="0" y="22")= t('Without compression', 'Zonder compressie', 'Sans compression')
+      text(x="1198" y="22" text-anchor="end")= t('127 bytes', '127 bytes', '127 octets')
+      text.title(x="0" y="314")= t('With 6LoWPAN', 'Met 6LoWPAN', 'Avec 6LoWPAN')
+
+mixin headerDrawing(down)
+  -
+    const slots = fields.map(field => down ? field.tall : field.slot);
+    const total = slots.reduce((x, y) => x + y);
+    const v = down ? [0, 40, 82] : [36, 84, 176];
+    const cell = down ? 17 : 42;
+    const a = place(fields.map(field => field.size), (total + 2) / 40, 0);
+    let next = 0;
+    const starts = slots.map(size => { const from = next; next += size; return from; });
+    const ends = fields.map((field, i) => down
+      ? (field.bits ? [starts[i] + slots[i] / 2 - 15, starts[i] + slots[i] / 2 + 15] : [starts[i] + slots[i] / 2, starts[i] + slots[i] / 2])
+      : [starts[i], starts[i] + field.bits.length * cell - (field.bits ? 2 : 0)]);
+  svg.drawing(class=down ? 'down' : 'across' viewBox=down ? `0 0 150 ${total}` : `0 0 ${total} 226` role="group" aria-label=t('The fields of the IPv6 header, and the bits that replace them', 'De velden van de IPv6-header, en de bits die ze vervangen', 'Les champs de l’en-tête IPv6, et les bits qui les remplacent'))
+    each field, i in fields
+      g&attributes(explain('field-' + i, `${field.name}, ${field.length}`, field.more, true))
+        path.band.pink(d=band(down, a[i], ends[i], v[1], v[2]))
+        +segment(down, 'pink', a[i], v[0], down ? 40 : 48)
+        each bit, n in field.bits.split('')
+          - const x = down ? 82 + n * cell : ends[i][0] + n * cell, y = down ? ends[i][0] : v[2];
+          rect.pink(x=round(x) y=round(y) width=cell - 2 height=down ? 30 : 50 rx="3")
+          text.bit(x=round(x + cell / 2 - 1) y=round(y) + (down ? 21 : 34) text-anchor="middle")= bit
+        if i > 4 && !down
+          text.on-pink(x=round((a[i][0] + a[i][1]) / 2) y="67" text-anchor="middle") #{field.name} #[tspan.count 16]
+    unless down
+      text.title(x="0" y="22")= t('IPv6 header, 40 bytes', 'IPv6-header, 40 bytes', 'En-tête IPv6, 40 octets')
+
+mixin fragmentDrawing(down)
+  -
+    const gap = 12, sizes = pieces.map(piece => 23 + piece[0] + piece[1] + piece[2]);
+    const all = sizes.reduce((x, y) => x + y) + gap * (pieces.length - 1);
+    const scale = (down ? 860 : 1200) / all, start = down ? 28 : 0;
+    const v = down ? [0, 108, 206] : [36, 96, 206], thick = down ? 108 : 60;
+    const a = place(pieces.map(piece => piece[0]), scale, start + (all - 1000) * scale / 2);
+    let next = start;
+    const b = sizes.map(size => { const from = next; next += (size + gap) * scale; return from; });
+  svg.drawing.explained(class=down ? 'down' : 'across' viewBox=down ? '0 0 335 890' : '0 0 1200 304' role="group" aria-label=t(
+    '1,000 bytes of data, cut into 11 pieces of at most 96 bytes. Each piece travels in its own radio frame, with its own headers.',
+    '1000 bytes data, in 11 stukken van hoogstens 96 bytes. Elk stuk reist in een eigen radioframe, met eigen headers.',
+    '1000 octets de données, en 11 morceaux d’au plus 96 octets. Chacun voyage dans sa propre trame radio, avec ses en-têtes.'
+  ))
+    each piece, i in pieces
+      -
+        const parts = [['radio', 21], ['pink', piece[1]], ['blue', piece[2]], ['green', piece[0]], ['radio', 2]];
+        let u = b[i];
+        const spots = parts.map(part => { const from = u; u += part[1] * scale; return [from, u]; });
+      -
+        const first = pieces.slice(0, i).reduce((sum, item) => sum + item[0], 0) + 1;
+        const total = sizes[i];
+        const what = t(`Carries bytes ${first} to ${first + piece[0] - 1} of the data.`, `Bevat bytes ${first} tot ${first + piece[0] - 1} van de data.`, `Contient les octets ${first} à ${first + piece[0] - 1} des données.`) + ' ' + (i
+          ? t('Its fragment header (5 bytes) says to which packet it belongs, and where it fits.', 'De fragmentheader (5 bytes) zegt bij welk pakket het hoort, en waar het past.', 'Son en-tête de fragment (5 octets) dit à quel paquet il appartient, et où le placer.')
+          : t('Its fragment header (4 bytes) says how large the whole packet is. Only this frame has the IPv6 (2) and UDP (7) headers.', 'De fragmentheader (4 bytes) zegt hoe groot het hele pakket is. Alleen dit frame heeft de IPv6-header (2) en UDP-header (7).', 'Son en-tête de fragment (4 octets) donne la taille du paquet entier. Seule cette trame porte les en-têtes IPv6 (2) et UDP (7).'));
+      g&attributes(explain('piece-' + i, t(`Frame ${i + 1} of 11, ${total} bytes`, `Frame ${i + 1} van 11, ${total} bytes`, `Trame ${i + 1} sur 11, ${total} octets`), what, [0, 1, 10].includes(i)))
+        path.band.green(d=band(down, a[i], spots[3], v[1], v[2]))
+        +segment(down, 'green', a[i], v[0], thick)
+        each part, n in parts
+          if part[1]
+            rect(class=part[0])&attributes(rect(down, spots[n][0], v[2], part[1] * scale - .6, thick))
+        if down
+          text.on-green(x="54" y=round((a[i][0] + a[i][1]) / 2 + 5) text-anchor="middle")= piece[0]
+        else
+          text.on-green(x=round((a[i][0] + a[i][1]) / 2) y="72" text-anchor="middle")= piece[0]
+    if down
+      text.title(x="0" y="18")= t('1,000 bytes', '1000 bytes', '1000 octets')
+      text.title(x="206" y="18")= t('11 frames', '11 frames', '11 trames')
+    else
+      text.title(x=round(a[0][0]) y="22")= t('1,000 bytes of data', '1000 bytes data', '1000 octets de données')
+      text.title(x="0" y="296")= t('11 radio frames', '11 radioframes', '11 trames radio')
+
+html(lang=page)
+  +head(title, description, path, 'article', structuredData)
+
+  body
+    +header(path, home(page))
+    main.article
+      .hero.wrap
+        h1= t('6LoWPAN: IPv6 in tiny radio frames', '6LoWPAN: IPv6 in kleine radioframes', '6LoWPAN : IPv6 dans de petites trames radio')
+        p.lead= t('IEEE 802.15.4 radios, for small wireless devices, usually send at most 127 bytes at a time. The IPv6 and UDP headers alone take 48 of them. For smoltcp, a TCP/IP stack in Rust, I wrote the code that brings those headers down to 9.', 'IEEE 802.15.4-radio’s, voor kleine draadloze toestellen, versturen gewoonlijk hoogstens 127 bytes per keer. De IPv6- en UDP-headers nemen er alleen al 48 in. Voor smoltcp, een TCP/IP-stack in Rust, schreef ik de code die deze headers terugbrengt tot 9.', 'Les radios IEEE 802.15.4, pour petits appareils sans fil, envoient en général au plus 127 octets à la fois. Les en-têtes IPv6 et UDP en prennent déjà 48. Pour smoltcp, une pile TCP/IP en Rust, j’ai écrit le code qui réduit ces en-têtes à 9 octets.')
+
+      section.wrap
+        h2= t('One radio frame, byte by byte', 'Eén radioframe, byte per byte', 'Une trame radio, octet par octet')
+        p= t('Both bars are one frame. Compression takes 40 bytes away from the headers, and the data gets them: 95 bytes instead of 55. Point at a part of a drawing, or tap it, to learn more.', 'Beide balken zijn één frame. Compressie haalt 40 bytes weg bij de headers, en die gaan naar de data: 95 bytes in plaats van 55. Wijs een deel van een tekening aan, of tik erop, voor meer uitleg.', 'Chaque barre est une trame. La compression retire 40 octets aux en-têtes, et les données les reçoivent : 95 octets au lieu de 55. Survolez ou touchez une partie d’un dessin pour en savoir plus.')
+        +frameDrawing(false)
+        +frameDrawing(true)
+        p.note= t('Drawn to scale. The compressed frame comes from smoltcp itself, sending a UDP message between two neighbours. The uncompressed one is calculated from RFC 4944, which adds one byte to mark the IPv6 header.', 'Op schaal getekend. Het gecomprimeerde frame komt uit smoltcp zelf, dat een UDP-bericht verstuurt tussen twee buren. Het andere is berekend volgens RFC 4944, die één byte toevoegt om de IPv6-header aan te duiden.', 'Dessiné à l’échelle. La trame compressée vient de smoltcp même, qui envoie un message UDP entre deux voisins. L’autre est calculée selon la RFC 4944, qui ajoute un octet pour signaler l’en-tête IPv6.')
+
+      section.ruled
+        .wrap
+          h2= t('The same message, twice', 'Dezelfde boodschap, twee keer', 'Le même message, deux fois')
+          p
+            | #{t('A sensor sends its neighbour the temperature:', 'Een sensor stuurt zijn buur de temperatuur:', 'Un capteur envoie la température à son voisin :')} #[span.code {"temp":21.5}].
+            |
+            | #{t('This is every byte that goes over the air, written in hexadecimal. Compression brings the frame from 85 bytes to 45.', 'Dit is elke byte die door de lucht gaat, hexadecimaal geschreven. Compressie brengt het frame van 85 bytes naar 45.', 'Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait passer la trame de 85 octets à 45.')}
+          .message.explained
+            .sides(aria-hidden="true")
+              span
+              b= t('Without compression, 85 bytes', 'Zonder compressie, 85 bytes', 'Sans compression, 85 octets')
+              b= t('With 6LoWPAN, 45 bytes', 'Met 6LoWPAN, 45 bytes', 'Avec 6LoWPAN, 45 octets')
+            each group in message
+              .group(class=group.colour)
+                p
+                  b= group.name
+                  |
+                  |
+                  span= count(group, 'before') === count(group, 'after') ? count(group, 'before') + ' ' + bytes : t(`${count(group, 'before')} to ${count(group, 'after')} bytes`, `${count(group, 'before')} naar ${count(group, 'after')} bytes`, `${count(group, 'before')} à ${count(group, 'after')} octets`)
+                each side in ['before', 'after']
+                  .bytes
+                    each item in group.fields
+                      if item[side].length
+                        span.field&attributes(explain(item.key, item.title, item.text, side === 'before' || !item.before.length))
+                          each byte, n in item[side]
+                            i
+                              = byte
+                              if group.text
+                                b= group.text[n]
+          p.note= t('smoltcp produced both packets, and the receiver read the compressed one correctly. Around the uncompressed packet, the radio header, the byte 41 and the checksum were added by hand.', 'smoltcp maakte beide pakketten, en de ontvanger las het gecomprimeerde juist. Rond het ongecomprimeerde pakket zijn de radioheader, de byte 41 en de checksum met de hand toegevoegd.', 'smoltcp a produit les deux paquets, et le destinataire a bien lu celui qui est compressé. Autour du paquet non compressé, l’en-tête radio, l’octet 41 et la somme de contrôle ont été ajoutés à la main.')
+
+      section.ruled
+        .wrap
+          h2= t('Two bytes instead of forty', 'Twee bytes in plaats van veertig', 'Deux octets au lieu de quarante')
+          p= t('Much of an IPv6 header is known before it arrives. The version is always 6. The length follows from the radio frame. Between neighbours, even the 16-byte addresses follow from the radio addresses.', 'Veel van een IPv6-header is al bekend voor hij aankomt. De versie is altijd 6. De lengte volgt uit het radioframe. Tussen buren volgen zelfs de adressen van 16 bytes uit de radioadressen.', 'Une grande partie d’un en-tête IPv6 est connue avant son arrivée. La version est toujours 6. La longueur se déduit de la trame radio. Entre voisins, même les adresses de 16 octets se déduisent des adresses radio.')
+          p= t('So 6LoWPAN leaves all of that out, and sends 16 bits that tell the receiver how to rebuild it. These are the bits of 7e 33 from the message above.', '6LoWPAN laat dat dus allemaal weg, en stuurt 16 bits die de ontvanger vertellen hoe hij de header weer opbouwt. Dit zijn de bits van 7e 33 uit de boodschap hierboven.', '6LoWPAN omet donc tout cela et envoie 16 bits qui indiquent au destinataire comment reconstruire l’en-tête. Voici les bits de 7e 33 du message affiché plus haut.')
+          .header-drawing.explained
+            +headerDrawing(false)
+            +headerDrawing(true)
+            ol(style=`--across:${fields.map(field => `minmax(0, ${field.slot}fr)`).join(' ')};--down:${fields.map(field => field.tall + 'px').join(' ')}`)
+              each field, i in fields
+                li&attributes(explain('field-' + i, `${field.name}, ${field.length}`, field.more))
+                  b= field.name
+                  span= field.text
+          p.note
+            | #{t('This is the best case. Over several hops, the header needs at least 7 bytes, says', 'Dit is het beste geval. Over meerdere hops heeft de header minstens 7 bytes nodig, volgens', 'C’est le meilleur cas. Sur plusieurs sauts, l’en-tête demande au moins 7 octets, selon la')} #[a(href="https://www.rfc-editor.org/rfc/rfc6282#section-3") RFC 6282].
+
+      section.ruled
+        .wrap
+          h2= t('When a packet does not fit', 'Als een pakket niet past', 'Quand un paquet ne tient pas')
+          p= t('IPv6 expects every network to carry packets of 1,280 bytes. That is ten times more than one radio frame, so 6LoWPAN cuts them into fragments and the receiver joins them again. Here smoltcp sends 1,000 bytes of data in 11 frames.', 'IPv6 verwacht dat elk netwerk pakketten van 1280 bytes aankan. Dat is tien keer meer dan één radioframe, dus knipt 6LoWPAN ze in fragmenten en voegt de ontvanger ze weer samen. Hier verstuurt smoltcp 1000 bytes data in 11 frames.', 'IPv6 attend de chaque réseau qu’il transporte des paquets de 1280 octets. C’est dix fois plus qu’une trame radio : 6LoWPAN les découpe donc en fragments, que le destinataire rassemble. Ici, smoltcp envoie 1000 octets de données en 11 trames.')
+          +fragmentDrawing(false)
+          +fragmentDrawing(true)
+          ul.legend
+            li.green #[i] #{t('data', 'data', 'données')}
+            li.radio #[i] #{t('radio header and checksum', 'radioheader en checksum', 'en-tête radio et somme de contrôle')}
+            li.pink #[i] #{t('6LoWPAN: fragment number and compressed IPv6 header', '6LoWPAN: fragmentnummer en gecomprimeerde IPv6-header', '6LoWPAN : numéro de fragment et en-tête IPv6 compressé')}
+            li.blue #[i] #{t('compressed UDP header', 'gecomprimeerde UDP-header', 'en-tête UDP compressé')}
+
+      section.ruled
+        .wrap.split
+          div
+            h2= t('What I added to smoltcp', 'Wat ik aan smoltcp toevoegde', 'Ce que j’ai ajouté à smoltcp')
+            p= t('Each step is a pull request that you can read on GitHub, with the discussion.', 'Elke stap is een pull request die je op GitHub kunt nalezen, met de discussie erbij.', 'Chaque étape est une pull request que vous pouvez lire sur GitHub, avec la discussion.')
+          ol.steps
+            each step in work
+              li
+                time.years(datetime=step[0])= month(step[0])
+                a(href=`https://github.com/smoltcp-rs/smoltcp/pull/${step[1]}`)= step[2]
+
+      section.ruled
+        .wrap
+          h2= t('Try it yourself', 'Probeer het zelf', 'Essayez vous-même')
+          p= t('smoltcp comes with an example that runs 6LoWPAN on Linux, with simulated radios.', 'Bij smoltcp zit een voorbeeld dat 6LoWPAN op Linux draait, met gesimuleerde radio’s.', 'smoltcp contient un exemple qui fait tourner 6LoWPAN sous Linux, avec des radios simulées.')
+          .actions
+            a.button(href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs")= t('Open the example', 'Open het voorbeeld', 'Ouvrir l’exemple')
+            a(href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan")= t('Read the 6LoWPAN code', 'Lees de 6LoWPAN-code', 'Lire le code 6LoWPAN')
+            +others('6lowpan')
+
+      +references([4944, 6282, 8200, 768, 4291])
+
+    +scripts
+    script(src="/tips.js")

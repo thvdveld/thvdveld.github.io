@@ -1,0 +1,383 @@
+//-
+  The page about 6LoWPAN-GHC: /6lowpan-ghc/, /nl/6lowpan-ghc/ and /fr/6lowpan-ghc/.
+
+  The example is figure 10 of RFC 7400. The results are from the paper, doi.org/10.3390/s24010073.
+include ../article.pug
+
+-
+  const path = lang => `${home(lang)}6lowpan-ghc/`;
+  const title = t(
+    '6LoWPAN-GHC in Rust: Generic Header Compression',
+    '6LoWPAN-GHC in Rust: Generic Header Compression',
+    '6LoWPAN-GHC en Rust : Generic Header Compression'
+  );
+  const description = t(
+    'How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.',
+    'Hoe Generic Header Compression (RFC 7400) met enkele instructies 50 bytes tot 27 herleidt, en wanneer dat energie bespaart op kleine radio’s.',
+    'Comment Generic Header Compression (RFC 7400) réduit 50 octets à 27 avec quelques instructions, et quand cela économise de l’énergie.'
+  );
+  const structuredData = article(path, title, description, ['6LoWPAN-GHC', 'RFC 7400', '6LoWPAN', 'RPL', 'Rust']);
+
+  const split = text => text.split(' ');
+  const sender = split('20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 33 44');
+  const receiver = split('20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 11 22');
+
+  // [key, colour, name, compressed, original, explanation]
+  const tricks = [
+    ['blue', t('Zeros', 'Nullen', 'Des zéros'), '00 00 00 00 00 00 00 00 00', '87', t('A row of zeros becomes one code, from 80 to 8f. The last digit plus 2 is how many there are: 87 stands for 9 zeros.', 'Een rij nullen wordt één code, van 80 tot 8f. Het laatste cijfer plus 2 is hoeveel het er zijn: 87 staat voor 9 nullen.', 'Une suite de zéros devient un seul code, de 80 à 8f. Le dernier chiffre plus 2 donne leur nombre : 87 représente 9 zéros.')],
+    ['pink', t('Something the receiver already has', 'Iets wat de ontvanger al heeft', 'Ce que le destinataire a déjà'), sender.join(' '), 'b5 f4', t('An address that comes back becomes a code, from a0 to ff. It says how far to go back, and how many bytes to take from there.', 'Een adres dat terugkomt, wordt een code, van a0 tot ff. Die zegt hoe ver je teruggaat, en hoeveel bytes je daar neemt.', 'Une adresse qui revient devient un code, de a0 à ff. Il dit de combien reculer, et combien d’octets prendre à cet endroit.')],
+    ['green', t('Everything else', 'Al de rest', 'Tout le reste'), '06 14 00 80 f1 00 fe 80', '08 06 14 00 80 f1 00 fe 80', t('New bytes are sent as they are, after a code from 00 to 5f. The code is how many bytes follow: here 08, so 8 bytes.', 'Nieuwe bytes worden gewoon verstuurd, na een code van 00 tot 5f. De code is hoeveel bytes er volgen: hier 08, dus 8 bytes.', 'Les octets nouveaux sont envoyés tels quels, après un code de 00 à 5f. Le code dit combien d’octets suivent : ici 08, donc 8 octets.')],
+  ];
+  const steps = [
+    ['copy-1', 'green', t('Copy 12 bytes', 'Kopieer 12 bytes', 'Copier 12 octets'), '0c 9b 02 58 7d 01 80 00 f1 05 12 00 80', '9b 02 58 7d 01 80 00 f1 05 12 00 80', t('The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet.', 'De getallen zijn hexadecimaal, en daarin is 0c gelijk aan 12. De 12 bytes na de code gaan dus het pakket in.', 'Les nombres sont hexadécimaux, et 0c y vaut 12. Les 12 octets après le code vont donc dans le paquet.')],
+    ['from', 'pink', t('Repeat 16 bytes', 'Herhaal 16 bytes', 'Répéter 16 octets'), 'b5 f4', sender.join(' '), t('Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had.', 'Ga 60 bytes terug en neem er 16. Dat is het adres van de afzender, dat de ontvanger al had.', 'Reculer de 60 octets et en prendre 16. C’est l’adresse de l’expéditeur, que le destinataire avait déjà.')],
+    ['copy-2', 'green', t('Copy 8 bytes', 'Kopieer 8 bytes', 'Copier 8 octets'), '08 06 14 00 80 f1 00 fe 80', '06 14 00 80 f1 00 fe 80', t('The 8 bytes after the code are new again.', 'De 8 bytes na de code zijn weer nieuw.', 'Les 8 octets après le code sont de nouveau inédits.')],
+    ['zeros', 'blue', t('Write 9 zeros', 'Schrijf 9 nullen', 'Écrire 9 zéros'), '87', '00 00 00 00 00 00 00 00 00', t('The last digit of 87 plus 2: 7 + 2 = 9.', 'Het laatste cijfer van 87 plus 2: 7 + 2 = 9.', 'Le dernier chiffre de 87 plus 2 : 7 + 2 = 9.')],
+    ['to', 'pink', t('Repeat 5 bytes', 'Herhaal 5 bytes', 'Répéter 5 octets'), 'a7 dd', 'ff fe 00 11 22', t('Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete.', 'Ga 66 bytes terug en neem er 5: het einde van het adres van de ontvanger. Het pakket is compleet.', 'Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le paquet est complet.')],
+  ];
+
+  // How many bytes at the start are the code; the rest is data
+  const codeLength = colour => colour === 'pink' ? 2 : 1;
+
+  // The same steps to scale: 50 bytes above, 27 below
+  const short = { green: t('copied', 'gekopieerd', 'copiés'), pink: t('repeated', 'herhaald', 'répétés'), blue: t('zeros', 'nullen', 'zéros') };
+  const before = steps.map(step => split(step[4]).length), after = steps.map(step => split(step[3]).length);
+
+  // The memory of the receiver, in rows of 16: what it knows, and then what it unpacks.
+  // Each byte is [value, step in which it appears, step in which it is repeated, colour]
+  const fixed = split('16 fe fd 17 fe fd 00 01 00 00 00 00 00 01 00 00');
+  const later = from => [1, 2, 3, 4, 5].slice(from - 1).join(' ');
+  const unpacked = steps.reduce((all, step, i) => all.concat(split(step[4]).map(value => [value, i + 1, 0, step[1]])), []);
+  const memory = [
+    [t('Sender’s address', 'Adres afzender', 'Adresse expéditeur'), sender.map(value => [value, 0, 2, 'pink'])],
+    [t('Receiver’s address', 'Adres ontvanger', 'Adresse destinataire'), receiver.map((value, i) => [value, 0, i > 10 ? 5 : 0, 'pink'])],
+    [t('From RFC 7400', 'Uit RFC 7400', 'Du RFC 7400'), fixed.map(value => [value, 0, 0, 'radio'])],
+  ].concat([0, 16, 32, 48].map(start => [start ? '' : t('The packet', 'Het pakket', 'Le paquet'), unpacked.slice(start, start + 16)]));
+
+  // The bits of two instructions: [bits, name, meaning]
+  const prepare = [
+    ['101', t('Prepare', 'Bereid voor', 'Préparer'), t('a long or distant repeat follows', 'een lange of verre herhaling volgt', 'une répétition longue ou lointaine suit')],
+    ['1', t('Length', 'Lengte', 'Longueur'), t('1 × 8 more', '1 × 8 extra', '1 × 8 de plus')],
+    ['0101', t('Distance', 'Afstand', 'Distance'), t('5 × 8 more', '5 × 8 extra', '5 × 8 de plus')],
+  ];
+  const repeat = [
+    ['11', t('Repeat', 'Herhaal', 'Répéter'), t('take bytes from memory', 'neem bytes uit het geheugen', 'prendre des octets en mémoire')],
+    ['110', t('Length', 'Lengte', 'Longueur'), t('6, plus 2', '6, plus 2', '6, plus 2')],
+    ['100', t('Distance', 'Afstand', 'Distance'), t('4, plus the length', '4, plus de lengte', '4, plus la longueur')],
+  ];
+
+  // [packet, what it does, compression ratio in the simulation, energy at 250 kbit/s, energy at 10 kbit/s]
+  // [packet, meaning, compression ratio, fast radio: paper and fastest version, slow radio: the same], energy in %.
+  // The second numbers are estimates: the change in the paper, minus the part of the extra processing energy that the
+  // fastest version saves. Extra processing in the paper: DIS 21, DIO 205, DAO 168, DAO-ACK 67 uJ (for DAO-ACK from the
+  // power trace in figure 6, since table 3 has the extra energy where the energy without GHC should be).
+  // Cycles left: DIS 1890 / 8371, DIO 11589 / 104587, DAO 5245 / 45519, DAO-ACK 1786 / 11624.
+  const results = [
+    ['DIS', t('Is there a network?', 'Is er een netwerk?', 'Y a-t-il un réseau ?'), 1.14, [4, -4], [-11, -11]],
+    ['DIO', t('This is the network', 'Dit is het netwerk', 'Voici le réseau'), 1.34, [26, -13], [-22, -25]],
+    ['DAO', t('You can reach me here', 'Hier ben ik te bereiken', 'On peut me joindre ici'), 1.44, [7, -23], [-29, -30]],
+    ['DAO-ACK', t('Noted', 'Genoteerd', 'C’est noté'), 1.27, [2, -10], [-20, -21]],
+  ];
+  // All versions of the compressor next to each other: [name, unit, value of a version, highest value]
+  const all = [[t('Version in the paper', 'Versie in de paper', 'Version de l’article'), t('Compares every byte with everything before it.', 'Vergelijkt elke byte met alles ervoor.', 'Compare chaque octet à tout ce qui précède.'), initialCycles, 0, 128]].concat(versions);
+  const total = bar => bar[0] + bar[1];
+  const measures = [
+    ['cycles', t('Work', 'Werk', 'Travail'), t('cycles for one DIO', 'cycli voor één DIO', 'cycles pour un DIO'), v => v[2], initialCycles],
+    ['joules', t('Energy, fast radio', 'Energie, snelle radio', 'Énergie, radio rapide'), t('100 is without GHC', '100 is zonder GHC', '100 : sans GHC'), v => total(onFast(v[2])), 126],
+    ['flash', t('More flash', 'Meer flash', 'Flash en plus'), t('bytes, for the code', 'bytes, voor de code', 'octets, pour le code'), v => v[3], 4292],
+    ['ram', t('RAM', 'RAM', 'RAM'), t('bytes, while compressing', 'bytes, tijdens het comprimeren', 'octets, pendant la compression'), v => v[4], 1016],
+  ];
+  const count = n => String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g, `$1${t(',', '.', '\u00a0')}`);
+  // ---- The battery: average power of a node that sends the RPL messages of the simulation, and wakes up for TSCH ----
+  // Messages per node per hour, and the energy of one in uJ: [messages, without GHC, change in the paper, change with the
+  // fastest version]. The simulation had 7 DIS, 100 DIO, 60 DAO and 60 DAO-ACK in an hour, for 10 nodes.
+  const fastRadio = [[.7, 191, 8, -8.2], [10, 465, 120.6, -62.1], [6, 504, 34.5, -114.2], [6, 475, 7.7, -49]];
+  const slowRadio = [[.7, 3036, -299, -315], [10, 7788, -1737, -1918], [6, 10025, -2872, -3021], [6, 6965, -1398, -1455]];
+  const average = (radio, column) => radio.reduce((sum, message) => sum + message[0] * message[column], 0) / 3600;
+  const battery = .235 * 3600 * 3 * 1e6; // CR2032: 235 mAh at 3 V, in uJ
+  const asleep = 2.35 * 3; // nRF52840 with a running clock and all RAM kept, in uW
+  // One slot in which nothing arrives, in uJ. Fast: 2.2 ms at 6.26 mA. Slow: 2.2 ms and 5 bytes of preamble, at 23 mA.
+  const emptyFast = 2.2 * 6.26 * 3, emptySlow = 6.2 * 23 * 3;
+  const days = power => battery / power / 86400;
+  // Listening slots per second. Orchestra: one in 397, one in 31 and one in 17 slots of 10 ms. RFC 8180: one in 101.
+  const schedules = [
+    [t('Fast radio, busy schedule', 'Snelle radio, druk schema', 'Radio rapide, horaire chargé'), t('Listens 9 times per second.', 'Luistert 9 keer per seconde.', 'Écoute 9 fois par seconde.'), emptyFast * 100 * (1 / 397 + 1 / 31 + 1 / 17), fastRadio],
+    [t('Fast radio, quiet schedule', 'Snelle radio, rustig schema', 'Radio rapide, horaire calme'), t('Listens once per second.', 'Luistert één keer per seconde.', 'Écoute une fois par seconde.'), emptyFast * 100 / 101, fastRadio],
+    [t('Slow radio, quiet schedule', 'Trage radio, rustig schema', 'Radio lente, horaire calme'), t('Listens once every 12 seconds.', 'Luistert om de 12 seconden.', 'Écoute toutes les 12 secondes.'), emptySlow / (101 * .12), slowRadio],
+  ].map(row => {
+    const sending = average(row[3], 1), power = asleep + row[2] + sending, life = days(power);
+    return { name: row[0], text: row[1], life, shares: [asleep, row[2], sending].map(part => part / power * 100), gains: [2, 3].map(column => days(power + average(row[3], column)) - life) };
+  });
+  const gain = d => {
+    const hours = Math.abs(d) < 1, n = Math.round(Math.abs(hours ? d * 24 : d));
+    return `${d < 0 ? '−' : '+'}${n} ${hours ? t('hours', 'uur', 'heures') : t('days', 'dagen', 'jours')}`;
+  };
+  const budget = [['grey', t('sleeping', 'slapen', 'dormir')], ['blue', t('listening', 'luisteren', 'écouter')], ['pink', t('sending RPL messages', 'RPL-berichten versturen', 'envoyer les messages RPL')]];
+  const scheduler = 'https://doi.org/10.3390/s22176397';
+  const percent = n => `${n < 0 ? '−' : '+'}${Math.abs(n)}${page === 'fr' ? '\u00a0' : ''}%`;
+
+mixin packDrawing(down)
+  -
+    const scale = down ? 9.4 : 24, start = down ? 30 : 0, thick = down ? 108 : 72;
+    const v = down ? [0, 108, 206, 314] : [36, 108, 214, 286];
+    const a = place(before, scale, start), b = place(after, scale, start + (50 - 27) / 2 * scale);
+  svg.drawing.explained(class=down ? 'down' : 'across' viewBox=down ? '0 0 335 505' : '0 0 1200 322' role="group" aria-label=t('50 bytes become 27', '50 bytes worden er 27', '50 octets deviennent 27'))
+    each step, i in steps
+      g&attributes(explain(step[0], step[2], step[5], true))
+        path.band(class=step[1] d=band(down, a[i], b[i], v[1], v[2]))
+        each bar, row in [a, b]
+          - const at = bar[i], size = (row ? after : before)[i], middle = (at[0] + at[1]) / 2, room = at[1] - at[0];
+          +segment(down, step[1], at, row ? v[2] : v[0], thick)
+          if down
+            if room > 24
+              text(class='on-' + step[1] x=v[row * 2] + 54 y=round(middle + 5) text-anchor="middle") #[tspan.count= size] #{room > 40 ? short[step[1]] : ''}
+            else
+              text(x="321" y=round(middle + 5))= size
+          else
+            text(class='on-' + step[1] x=round(middle) y=v[row * 2] + 43 text-anchor="middle") #[tspan.count= size] #{room > 100 ? short[step[1]] : ''}
+    if down
+      text.title(x="0" y="18")= t('Original', 'Origineel', 'Original')
+      text.title(x="206" y="18")= t('Compressed', 'Gecomprimeerd', 'Compressé')
+    else
+      text.title(x="0" y="22")= t('Original, 50 bytes', 'Origineel, 50 bytes', 'Original, 50 octets')
+      text.title(x="276" y="314")= t('Compressed, 27 bytes', 'Gecomprimeerd, 27 bytes', 'Compressé, 27 octets')
+
+mixin bitGroups(byte, list)
+  .bits
+    p.value= byte
+    each item in list
+      .bit-group(class=item[0].length < 3 && item[1] !== repeat[0][1] ? 'blue' : list.indexOf(item) === 2 ? 'orange' : list.indexOf(item) === 1 ? 'blue' : 'pink')
+        .tiles
+          each bit in item[0].split('')
+            i= bit
+        b= item[1]
+        span= item[2]
+
+mixin gauge(value, colour)
+  span.reading
+    b= percent(value)
+    span.gauge(class=colour aria-hidden="true")
+      i(style=`--from:${Math.min(value, 0)};--to:${Math.max(value, 0)}`)
+
+html(lang=page)
+  +head(title, description, path, 'article', structuredData)
+  body
+    +header(path, home(page))
+    main.article
+      section.hero.wrap
+        h1= t('6LoWPAN-GHC: shorter packets of any kind', '6LoWPAN-GHC: kortere pakketten van elke soort', '6LoWPAN-GHC : raccourcir tous les paquets')
+        p.lead= t('Small radios should send as little as possible. 6LoWPAN already shortens the IPv6 and UDP headers. Generic Header Compression (GHC) also shortens what comes after them. With Diana Deac I built it in Rust, on top of smoltcp, and measured when it pays off.', 'Kleine radio’s versturen best zo weinig mogelijk. 6LoWPAN verkort al de IPv6- en UDP-headers. Generic Header Compression (GHC) verkort ook wat erna komt. Samen met Diana Deac bouwde ik het in Rust, boven op smoltcp, en mat ik wanneer het loont.', 'Une petite radio doit envoyer le moins possible. 6LoWPAN raccourcit déjà les en-têtes IPv6 et UDP. Generic Header Compression (GHC) raccourcit aussi ce qui les suit. Avec Diana Deac, je l’ai développé en Rust, sur smoltcp, et j’ai mesuré quand il est rentable.')
+
+      section.wrap
+        h2= t('Why something generic?', 'Waarom iets algemeens?', 'Pourquoi une méthode générale ?')
+        p= t('6LoWPAN knows every field of an IPv6 header, so it knows what it can leave out. For what comes after the headers it has no such rules, and writing them for every protocol would never end.', '6LoWPAN kent elk veld van een IPv6-header, en weet dus wat het kan weglaten. Voor wat na de headers komt, heeft het zulke regels niet, en ze voor elk protocol schrijven zou nooit eindigen.', '6LoWPAN connaît chaque champ d’un en-tête IPv6, et sait donc ce qu’il peut omettre. Pour ce qui suit les en-têtes, il n’a pas de telles règles, et les écrire pour chaque protocole n’aurait pas de fin.')
+        p= t('GHC does not need to know the protocol. It only looks at the bytes, and uses three tricks that work for almost any packet.', 'GHC hoeft het protocol niet te kennen. Het kijkt alleen naar de bytes, en gebruikt drie trucs die voor bijna elk pakket werken.', 'GHC n’a pas besoin de connaître le protocole. Il regarde seulement les octets, et utilise trois astuces qui marchent pour presque tous les paquets.')
+
+      section.ruled
+        .wrap
+          h2= t('Three tricks', 'Drie trucs', 'Trois astuces')
+          p= t('Each trick puts a code in the packet, shown with a dark border. The standard lists what every code means, so the receiver can undo it.', 'Elke truc zet een code in het pakket, hier met een donkere rand. In de standaard staat wat elke code betekent, dus kan de ontvanger alles terugdraaien.', 'Chaque astuce met un code dans le paquet, ici avec un bord foncé. Le standard dit ce que chaque code signifie : le destinataire peut donc tout reconstituer.')
+          ol.tricks
+            each trick in tricks
+              li(class=trick[0])
+                div
+                  h3= trick[1]
+                  p= trick[4]
+                .swap
+                  .bytes
+                    each value in split(trick[2])
+                      i= value
+                  span.becomes= t(`${split(trick[2]).length} bytes, sent as`, `${split(trick[2]).length} bytes, verstuurd als`, `${split(trick[2]).length} octets, envoyés ainsi :`)
+                  .bytes
+                    each value, n in split(trick[3])
+                      i(class=n < codeLength(trick[0]) ? 'code-byte' : '')= value
+
+      section.ruled
+        .wrap
+          h2= t('A real packet', 'Een echt pakket', 'Un vrai paquet')
+          p
+            | #{t('This is a message of the routing protocol', 'Dit is een bericht van het routeringsprotocol', 'Voici un message du protocole de routage')}
+            |
+            a(href=home(page) + 'rpl/') RPL
+            | #{t(', the example in', ', het voorbeeld in', ', l’exemple du')}
+            |
+            a(href=rfc(7400)) RFC 7400
+            | . #{t('The tricks bring it from 50 bytes to 27.', 'De trucs brengen het van 50 bytes naar 27.', 'Les astuces le font passer de 50 octets à 27.')}
+          +packDrawing(false)
+          +packDrawing(true)
+          h3= t('How the receiver unpacks it', 'Hoe de ontvanger het uitpakt', 'Comment le destinataire le décompresse')
+          .player(data-last="5")
+            ol.captions(aria-live="polite")
+              li(data-show="0")
+                b= t('Before the first byte', 'Vóór de eerste byte', 'Avant le premier octet')
+                |  
+                | #{t('The receiver already knows the two addresses, from the IPv6 header, and 16 fixed bytes from RFC 7400. The amber window shows where it is reading.', 'De ontvanger kent al de twee adressen, uit de IPv6-header, en 16 vaste bytes uit RFC 7400. Het oranje venster toont waar hij leest.', 'Le destinataire connaît déjà les deux adresses, grâce à l’en-tête IPv6, et 16 octets fixes du RFC 7400. La fenêtre orange montre où il lit.')}
+              each step, i in steps
+                li(data-show=i + 1)
+                  span.bytes(class=step[1] aria-hidden="true")
+                    each value in split(step[3]).slice(0, codeLength(step[1]))
+                      i.code-byte= value
+                  b= `${i + 1}. ${step[2]}`
+                  |  
+                  | #{step[5]}
+            +stepButtons
+            p.what= t('What arrives', 'Wat aankomt', 'Ce qui arrive')
+            .tape(data-steps=JSON.stringify(steps.map(step => [codeLength(step[1]), split(step[3]).length])) data-words=t('byte {n} of 27', 'byte {n} van 27', 'octet {n} sur 27') data-start=t('start', 'begin', 'début'))
+              .strip.bytes
+                each step, i in steps
+                  each value, n in split(step[3])
+                    i(class=[step[1], n < codeLength(step[1]) ? 'code-byte' : ''] data-hot=i + 1 data-step=i + 1)= value
+                .window(aria-hidden="true"): span
+            .memory
+              each row, r in memory
+                p.what(class=r === 0 || r === 3 ? 'first' : '')= row[0]
+                .bytes(class=r === 0 || r === 3 ? 'first' : '')
+                  each byte in row[1]
+                    if byte[1]
+                      i(class=byte[3] data-show=later(byte[1]) data-hot=byte[1])= byte[0]
+                    else if byte[2]
+                      i.source(class=byte[3] data-hot=byte[2])= byte[0]
+                    else
+                      i.radio= byte[0]
+                  if r < 2
+                    .window.late(aria-hidden="true" data-show=r ? 5 : 2 style=r ? '--from:11;--size:5' : '--from:0;--size:16')
+                  else if r > 2
+                    .window.writing.off(aria-hidden="true")
+          p.note= t('The 16 bytes from RFC 7400 are not a formula, but a choice based on experience: the author looked at captured packets, and picked bytes that are useful to repeat. This packet does not use them.', 'De 16 bytes uit RFC 7400 volgen niet uit een formule, maar zijn een keuze op basis van ervaring: de auteur bekeek opgenomen pakketten, en koos bytes die nuttig zijn om te herhalen. Dit pakket gebruikt ze niet.', 'Les 16 octets du RFC 7400 ne viennent pas d’une formule, mais d’un choix fondé sur l’expérience : l’auteur a étudié des paquets capturés, et a retenu des octets utiles à répéter. Ce paquet ne les utilise pas.')
+
+          details.deeper
+            summary= t('For the curious: how b5 f4 says “go back 60, take 16”', 'Voor wie meer wil weten: hoe b5 f4 zegt “ga 60 terug, neem er 16”', 'Pour les curieux : comment b5 f4 dit « recule de 60, prends-en 16 »')
+            div
+              p= t('The first bits of a byte say what kind of code it is. The others are small numbers, which add up to the length and the distance.', 'De eerste bits van een byte zeggen wat voor code het is. De andere zijn kleine getallen, die samen de lengte en de afstand geven.', 'Les premiers bits d’un octet disent de quel type de code il s’agit. Les autres sont de petits nombres, qui donnent ensemble la longueur et la distance.')
+            .bit-rows
+              +bitGroups('b5', prepare)
+              +bitGroups('f4', repeat)
+            dl.sums
+              div.blue
+                dt= t('Length', 'Lengte', 'Longueur')
+                dd 8 + 6 + 2 = #[b 16 #{bytes}]
+              div.orange
+                dt= t('Distance', 'Afstand', 'Distance')
+                dd 40 + 4 + 16 = #[b 60 #{bytes}]
+
+      section.ruled
+        .wrap
+          h2= t('Does compression always save energy?', 'Bespaart compressie altijd energie?', 'Moins d’octets, toujours moins d’énergie ?')
+          p= t('Not always. Sending fewer bytes saves energy, but the sender first has to search the packet for zeros and repeats, and that costs energy too.', 'Niet altijd. Minder bytes versturen bespaart energie, maar de afzender moet het pakket eerst doorzoeken op nullen en herhalingen, en dat kost ook energie.', 'Pas toujours. Envoyer moins d’octets économise de l’énergie, mais l’expéditeur doit d’abord chercher les zéros et les répétitions dans le paquet, et cela en coûte aussi.')
+          p= t('A fast radio has sent the packet in an instant, so there is little to save, and the search has to be fast. A slow radio is busy 25 times longer, and then even a slow search is worth it.', 'Een snelle radio heeft het pakket in een oogwenk verstuurd, dus valt er weinig te besparen, en moet het zoeken snel gaan. Een trage radio is 25 keer langer bezig, en dan loont zelfs traag zoeken.', 'Une radio rapide envoie le paquet en un instant : il y a peu à économiser, et la recherche doit être rapide. Une radio lente met 25 fois plus de temps, et même une recherche lente en vaut alors la peine.')
+          dl.verdicts
+            div
+              dt= t('What the paper concluded', 'Wat de paper besloot', 'La conclusion de l’article')
+              dd= t('On a fast radio, GHC costs 2 to 26% more energy.', 'Op een snelle radio kost GHC 2 tot 26% meer energie.', 'Avec une radio rapide, GHC demande 2 à 26 % d’énergie en plus.')
+            div.now
+              dt= t('With the faster search I wrote since (estimated)', 'Met de snellere zoekmethode van daarna (geschat)', 'Avec la recherche plus rapide écrite depuis (estimé)')
+              dd= t('On a fast radio, GHC saves 4 to 23% energy.', 'Op een snelle radio bespaart GHC 4 tot 23% energie.', 'Avec une radio rapide, GHC économise 4 à 23 % d’énergie.')
+          p= t('The paper already expected that a better implementation could help. The range covers the four control packets of RPL. On a slow radio, GHC already saved 11 to 29% in the paper.', 'De paper verwachtte al dat een betere implementatie kon helpen. Het bereik geldt voor de vier controlepakketten van RPL. Op een trage radio bespaarde GHC in de paper al 11 tot 29%.', 'L’article prévoyait déjà qu’une meilleure implémentation pouvait aider. La fourchette couvre les quatre paquets de contrôle de RPL. Avec une radio lente, GHC économisait déjà 11 à 29 % dans l’article.')
+          +energyChart
+          h3= t('What the faster versions cost', 'Wat de snellere versies kosten', 'Ce que coûtent les versions plus rapides')
+          p= t('Since the paper I rewrote the search for repeats in five steps. The packet stays just as small, but the code grows.', 'Sinds de paper herschreef ik in vijf stappen hoe herhalingen gezocht worden. Het pakket blijft even klein, maar de code groeit.', 'Depuis l’article, j’ai réécrit la recherche de répétitions en cinq étapes. Le paquet reste aussi petit, mais le code grandit.')
+          table.compare
+            thead
+              tr
+                th(scope="col")= t('Version', 'Versie', 'Version')
+                each measure in measures
+                  th(scope="col") #{measure[1]} #[small= measure[2]]
+            tbody
+              each version, v in all
+                tr(class=v ? '' : 'first')
+                  th(scope="row") #{version[0]} #[small= version[1]]
+                  each measure in measures
+                    - const value = measure[3](version);
+                    td(class=measure[0] data-name=measure[1])
+                      span= (measure[0] === 'flash' && value ? '+' : '') + count(value)
+                      .meter: i(style=`--size:${(value / measure[4] * 100).toFixed(1)}`)
+          p= t('The fastest version does 9 times less work, for 4 kB more flash and 1 kB of RAM. The energy is an estimate, not a measurement.', 'De snelste versie doet 9 keer minder werk, voor 4 kB meer flash en 1 kB RAM. De energie is een schatting, geen meting.', 'La version la plus rapide fait 9 fois moins de travail, pour 4 ko de flash en plus et 1 ko de RAM. L’énergie est une estimation, pas une mesure.')
+          details.deeper
+            summary= t('How I calculated this', 'Hoe ik dit berekende', 'Comment j’ai calculé cela')
+            div
+              p= t('The cycles were counted in an emulator of the Cortex-M4, the processor core of the nRF52840, for the DIO in figure 9 of RFC 7400. The extra processing energy that the paper measured for GHC was then reduced in proportion. Flash is the difference with the version in the paper. RAM is the most that any test packet needs, without the buffers for the packet itself.', 'De cycli zijn geteld in een emulator van de Cortex-M4, de processorkern van de nRF52840, voor de DIO in figuur 9 van RFC 7400. De extra energie die de processor volgens de paper aan GHC besteedt, is dan evenredig verlaagd. Flash is het verschil met de versie in de paper. RAM is het meeste dat een testpakket nodig heeft, zonder de buffers voor het pakket zelf.', 'Les cycles ont été comptés dans un émulateur du Cortex-M4, le cœur du nRF52840, pour le DIO de la figure 9 du RFC 7400. L’énergie de calcul supplémentaire que l’article a mesurée pour GHC a ensuite été réduite en proportion. La flash est la différence avec la version de l’article. La RAM est le maximum demandé par un paquet de test, sans les tampons du paquet lui-même.')
+
+      section.ruled
+        .wrap
+          h2= t('Four packets, two radios', 'Vier pakketten, twee radio’s', 'Quatre paquets, deux radios')
+          p= t('We compressed the four control packets of RPL. They hold addresses and many zeros, so they shrink well. Ordinary data usually shrinks less.', 'We comprimeerden de vier controlepakketten van RPL. Daarin staan adressen en veel nullen, dus ze worden flink kleiner. Gewone data krimpt meestal minder.', 'Nous avons compressé les quatre paquets de contrôle de RPL. Ils contiennent des adresses et beaucoup de zéros, et se réduisent donc bien. Les données ordinaires se réduisent en général moins.')
+          ul.legend
+            li.grey #[i] #{t('paper', 'paper', 'article')}
+            li.pink.guess #[i] #{t('fastest version, estimated', 'snelste versie, geschat', 'version la plus rapide, estimé')}
+          table.figures.pairs
+            thead
+              tr
+                th(scope="col")= t('Packet', 'Pakket', 'Paquet')
+                th(scope="col")= t('Size', 'Grootte', 'Taille')
+                th(scope="col")= t('Energy at 250 kbit/s', 'Energie op 250 kbit/s', 'Énergie à 250 kbit/s')
+                th(scope="col")= t('Energy at 10 kbit/s', 'Energie op 10 kbit/s', 'Énergie à 10 kbit/s')
+            tbody
+              each result in results
+                tr
+                  th(scope="row") #{result[0]} #[small= result[1]]
+                  td
+                    +gauge(Math.round(100 / result[2]) - 100, 'green')
+                  td
+                    +gauge(result[3][0], 'grey')
+                    +gauge(result[3][1], 'pink guess')
+                  td
+                    +gauge(result[4][0], 'grey')
+                    +gauge(result[4][1], 'pink guess')
+          p.note= t('Compared with the same packets without GHC. The sizes come from a simulated hour in a network of 10 nodes. The fastest version is estimated with the packet in the emulator that is most like the one in the paper.', 'Vergeleken met dezelfde pakketten zonder GHC. De groottes komen uit een gesimuleerd uur in een netwerk van 10 toestellen. Voor de snelste versie is telkens het pakket uit de emulator genomen dat het meest op dat uit de paper lijkt.', 'Par rapport aux mêmes paquets sans GHC. Les tailles viennent d’une heure simulée dans un réseau de 10 nœuds. Pour la version la plus rapide, on a pris chaque fois le paquet de l’émulateur qui ressemble le plus à celui de l’article.')
+
+      section.ruled
+        .wrap
+          h2= t('What does this mean for a battery?', 'Wat betekent dit voor een batterij?', 'Et pour une pile ?')
+          p= t('Suppose a node runs on a coin cell. To save energy, it sleeps, and only wakes up at agreed times to listen. GHC makes the sending cheaper, but not the listening.', 'Stel dat een toestel op een knoopcel werkt. Om energie te sparen slaapt het, en wordt het alleen op afgesproken momenten wakker om te luisteren. GHC maakt het versturen goedkoper, maar niet het luisteren.', 'Supposons qu’un nœud fonctionne sur une pile bouton. Pour économiser l’énergie, il dort et ne se réveille qu’à des moments convenus pour écouter. GHC rend l’envoi moins cher, mais pas l’écoute.')
+          ul.legend
+            each part in budget
+              li(class=part[0]) #[i] #{part[1]}
+          table.compare.battery
+            thead
+              tr
+                th(scope="col")= t('Schedule', 'Schema', 'Horaire')
+                th(scope="col")= t('Where the energy goes', 'Waar de energie naartoe gaat', 'Où va l’énergie')
+                th(scope="col")= t('Without GHC', 'Zonder GHC', 'Sans GHC')
+                th(scope="col")= t('With GHC, paper', 'Met GHC, paper', 'Avec GHC, article')
+                th(scope="col")= t('With GHC, fastest', 'Met GHC, snelste', 'Avec GHC, rapide')
+            tbody
+              each row in schedules
+                tr
+                  th(scope="row") #{row.name} #[small= row.text]
+                  td.shares(data-name=t('Where the energy goes', 'Waar de energie naartoe gaat', 'Où va l’énergie'))
+                    .share(role="img" aria-label=row.shares.map((share, i) => `${budget[i][1]} ${share < 1 ? '< 1' : Math.round(share)}%`).join(', '))
+                      each share, i in row.shares
+                        i(class=budget[i][0] style=`--size:${share.toFixed(2)}`)
+                  td(data-name=t('Without GHC', 'Zonder GHC', 'Sans GHC')): span #{Math.round(row.life)} #{t('days', 'dagen', 'jours')}
+                  td(data-name=t('With GHC, paper', 'Met GHC, paper', 'Avec GHC, article')): span= gain(row.gains[0])
+                  td(data-name=t('With GHC, fastest', 'Met GHC, snelste', 'Avec GHC, rapide')): span= gain(row.gains[1])
+          p= t('On a fast radio GHC hardly matters, because listening takes most of the energy. On a slow radio the battery would last about a sixth longer. This is a calculation, not a measurement.', 'Op een snelle radio maakt GHC nauwelijks verschil, want luisteren kost de meeste energie. Op een trage radio zou de batterij ongeveer een zesde langer meegaan. Dit is een berekening, geen meting.', 'Avec une radio rapide, GHC ne change presque rien, car écouter prend la plus grande part de l’énergie. Avec une radio lente, la pile durerait environ un sixième de plus. C’est un calcul, pas une mesure.')
+          details.deeper
+            summary= t('How I calculated this', 'Hoe ik dit berekende', 'Comment j’ai calculé cela')
+            div
+              p= t('The calculation uses a CR2032 of 235 mAh, the messages of the simulated network, and the currents from the documentation of the nRF52840 and CC1200. Slots take 10 ms, of which a node listens 2.2 ms when nothing arrives. For the slow radio we assumed slots of 120 ms, with 6.2 ms of listening. Sensor data, beacons, acknowledgements and receiving are not included, so a real battery lasts shorter. A coin cell also needs a capacitor to deliver the current for sending.', 'De berekening gebruikt een CR2032 van 235 mAh, de berichten van het gesimuleerde netwerk, en de stromen uit de documentatie van de nRF52840 en CC1200. Een slot duurt 10 ms, waarvan een toestel 2,2 ms luistert als er niets aankomt. Voor de trage radio zijn slots van 120 ms aangenomen, waarvan 6,2 ms luisteren. Sensordata, beacons, bevestigingen en ontvangen zijn niet meegerekend, dus een echte batterij gaat minder lang mee. Een knoopcel heeft ook een condensator nodig om de stroom voor het versturen te leveren.', 'Le calcul utilise une CR2032 de 235 mAh, les messages du réseau simulé, et les courants de la documentation du nRF52840 et du CC1200. Un créneau dure 10 ms, dont 2,2 ms d’écoute quand rien n’arrive. Pour la radio lente, on a supposé des créneaux de 120 ms, dont 6,2 ms d’écoute. Les données des capteurs, les balises, les accusés de réception et la réception ne sont pas comptés : une vraie pile dure donc moins longtemps. Une pile bouton a aussi besoin d’un condensateur pour fournir le courant de l’envoi.')
+              p
+                | #{t('The busy schedule is Orchestra, with the settings from', 'Het drukke schema is Orchestra, met de instellingen uit', 'L’horaire chargé est Orchestra, réglé comme dans')}
+                |  
+                a(href=scheduler)= t('a paper on TSCH schedules by Diana Deac and others', 'een paper over TSCH-schema’s van Diana Deac en anderen', 'un article de Diana Deac et d’autres sur les horaires TSCH')
+                | #{t('. The quiet one has one active slot in 101, like the example in', '. Het rustige heeft één actief slot op 101, zoals het voorbeeld in', '. L’horaire calme a un créneau actif sur 101, comme l’exemple du')}
+                |  
+                a(href="https://www.rfc-editor.org/rfc/rfc8180") RFC 8180
+                | .
+
+      +thanks()
+
+      section.ruled
+        .wrap
+          h2= t('Read more', 'Meer lezen', 'En savoir plus')
+          p= t('The paper has all the measurements. The code is public, but it is not part of the official smoltcp.', 'In de paper staan alle metingen. De code is openbaar, maar zit niet in de officiële smoltcp.', 'L’article contient toutes les mesures. Le code est public, mais ne fait pas partie de la version officielle de smoltcp.')
+          .actions
+            a.button(href=paper)= t('Read the paper', 'Lees de paper', 'Lire l’article')
+            a(href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc")= t('See the code', 'Bekijk de code', 'Voir le code')
+            +others('6lowpan-ghc')
+
+      +references([[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], [scheduler, 'Traffic Aware Scheduler for Time-Slotted Channel-Hopping-Based IPv6 Wireless Sensor Networks', 'D. Deac, E. Teshome, R. Van Glabbeek, V. Dobrota, A. Braeken, K. Steenhaut. Sensors, 2022'], 7400, 6282, 6550, 8180])
+
+    +scripts
+    script(src="/tips.js")
+    script(src="/steps.js")

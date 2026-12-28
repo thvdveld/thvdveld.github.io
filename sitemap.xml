@@ -21,4 +21,67 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/"/>
   </url>
+  <url>
+    <loc>https://thvdveld.be/6lowpan/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/nl/6lowpan/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/fr/6lowpan/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/6lowpan-ghc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/nl/6lowpan-ghc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/fr/6lowpan-ghc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/rpl/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/rpl/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/nl/rpl/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/rpl/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/fr/rpl/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/rpl/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/rpl/"/>
+  </url>
 </urlset>
