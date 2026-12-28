@@ -1,14 +1,28 @@
 #!/bin/sh
-# Build the pages and the stylesheet. Needs pug (pug-cli) and sassc.
-# Preview with: python3 -m http.server
+# Build the site from src/ into docs/, which GitHub Pages publishes. Needs pug (pug-cli) and sassc.
+# Preview with: python3 -m http.server -d docs
 set -e
 cd "$(dirname "$0")"
+
+# Start empty, so that nothing stays behind of a page that is gone
+rm -rf docs
+mkdir docs
+cp -R src/static/. src/scripts/. docs/
+sassc src/styles.sass docs/styles.css
+
+# page <name> <file to make> [options for pug]
+page() {
+  name=$1 out=$2
+  shift 2
+  mkdir -p "$(dirname "$out")"
+  pug -P "$@" -O "{\"lang\":\"$lang\"}" -p "src/pages/$name.pug" < "src/pages/$name.pug" > "$out"
+}
+
 for lang in en nl fr; do
-  out=$([ $lang = en ] && echo . || echo $lang)
-  pug -P -O "{\"lang\":\"$lang\"}" -o "$out" index.pug
-  pug -P -E xml -O "{\"lang\":\"$lang\"}" -o "$out" feed.pug
-  for topic in about 6lowpan 6lowpan-ghc faster-ghc schc rpl; do
-    pug -P -O "{\"lang\":\"$lang\"}" -o "$out/$topic" $topic/index.pug
+  dir=$([ $lang = en ] && echo docs || echo docs/$lang)
+  page index "$dir/index.html"
+  page feed "$dir/feed.xml"
+  for name in about 6lowpan 6lowpan-ghc faster-ghc schc rpl; do
+    page $name "$dir/$name/index.html"
   done
 done
-sassc styles.sass styles.css

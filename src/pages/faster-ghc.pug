@@ -1,0 +1,538 @@
+//-
+  How the search for repeats in GHC became faster: /faster-ghc/, /nl/faster-ghc/ and /fr/faster-ghc/.
+
+  The code is in the ghc repository. The example is the DIO in figure 9 of RFC 7400 (packet longer_rpl).
+  The cycles are from ghc/tools/cortex-m-bench/history.jsonl: an emulated Cortex-M4, opt-level 3.
+  The numbers of places were counted by replaying both searches on that packet: 41 searches that try all 48 + i earlier
+  positions (3380), and 19 searches that follow the lists (52).
+include ../templates/article.pug
+
+-
+  const path = lang => `${home(lang)}faster-ghc/`;
+  const title = t(
+    'Optimizing a 6LoWPAN-GHC compressor in Rust',
+    'Een 6LoWPAN-GHC-compressor optimaliseren in Rust',
+    'Optimiser un compresseur 6LoWPAN-GHC en Rust'
+  );
+  const description = t(
+    'Finding repeated bytes without looking everywhere: how a Rust compressor for small radios went from 104,587 to 11,589 cycles, step by step.',
+    'Herhaalde bytes vinden zonder overal te zoeken: hoe een compressor in Rust voor kleine radio’s van 104.587 naar 11.589 cycli ging, stap voor stap.',
+    'Trouver les octets répétés sans chercher partout\u00a0: comment un compresseur en Rust est passé de 104\u00a0587 à 11\u00a0589 cycles, étape par étape.'
+  );
+  const structuredData = article(path, title, description, ['6LoWPAN-GHC', 'RFC 7400', 'LZ77', 'Rust', 'Cortex-M4']);
+
+  const split = text => text.split(' ');
+  const count = n => String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g, `$1${t(',', '.', '\u00a0')}`);
+
+  // ---- The example: the compressor is at byte 60 of the packet, so there are 48 + 60 = 108 earlier bytes ----
+  const known = split('fe 80 00 00 00 00 00 00 02 1c da ff fe 00 30 23 ff 02 00 00 00 00 00 00 00 00 00 00 00 00 00 1a 16 fe fd 17 fe fd 00 01 00 00 00 00 00 01 00 00');
+  const packet = split('9b 01 7a 5f 00 f0 01 00 88 00 00 00 20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 fa ce 04 0e 00 14 09 ff 00 00 01 00 00 00 00 00 00 00 08 1e 80 20 ff ff ff ff ff ff ff ff 00 00 00 00');
+  const ahead = split('20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 fa ce');
+  const earlier = known.concat(packet);
+  // In which steps a place is still a candidate
+  const hot = earlier.map((value, i) => {
+    const inMatch = i >= 60 && i < 76;
+    const steps = [0];
+    if (value === ahead[0]) steps.push(1);
+    if (i === 60) steps.push(2);
+    if (inMatch) steps.push(3);
+    return steps.join(' ');
+  });
+  const names = [t('Sender’s address', 'Adres afzender', 'Adresse expéditeur'), t('Receiver’s address', 'Adres ontvanger', 'Adresse destinataire'), t('From RFC 7400', 'Uit RFC 7400', 'Du RFC 7400'), t('The packet so far', 'Het pakket tot nu', 'Le paquet jusqu’ici')];
+  const rows = [0, 16, 32, 48, 64, 80, 96].map((start, r) => [names[r] || '', start]);
+  const walk = [
+    [t('108 places', '108 plaatsen', '108 endroits'), t('The first version compares from every one of them.', 'De eerste versie vergelijkt vanaf elk daarvan.', 'La première version compare à partir de chacun d’eux.')],
+    [t('2 places start with 20', '2 plaatsen beginnen met 20', '2 endroits commencent par 20'), t('The first byte, 20, rules out 106 of them.', 'De eerste byte, 20, sluit er 106 uit.', 'Le premier octet, 20, en élimine 106.')],
+    [t('1 place starts with 20 02', '1 plaats begint met 20 02', '1 endroit commence par 20 02'), t('The pair 20 02 leaves one candidate. All later versions search for pairs.', 'Het paar 20 02 laat één kandidaat over. Alle latere versies zoeken op paren.', 'La paire 20 02 ne laisse qu’un candidat. Toutes les versions suivantes cherchent des paires.')],
+    [t('A match of 16 bytes', 'Een herhaling van 16 bytes', 'Une répétition de 16 octets'), t('The remaining bytes are only compared here. All 16 match, and two bytes of code replace them, with distance 48 and length 16.', 'Enkel hier worden de overige bytes vergeleken. Alle 16 kloppen, en twee bytes code vervangen ze, met afstand 48 en lengte 16.', 'Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux octets de code les remplacent, avec une distance de 48 et une longueur de 16.')],
+  ];
+
+  // ---- The drawings of the ideas. They use the same packet, and the hash of the source code. ----
+  const whole = earlier.concat(ahead, split('03 0e 40 00 ff ff ff ff 20 02 0d b8 00 00 00 00'));
+  const starts = (pair, end) => whole.slice(0, end).map((_, i) => i).filter(i => i + 1 <= end && whole[i] + whole[i + 1] === pair);
+  const back = list => list.slice().reverse();
+  const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+  const entry = (a, b) => (parseInt(a, 16) * 37 + parseInt(b, 16)) % 512;
+  // The first place in a entry when the compressor is at byte 84, the last 20 02 of the packet
+  const lastIn = number => back(range(0, 132)).find(i => entry(whole[i], whole[i + 1]) === number);
+  const cell = i => ({ x: 176 + i % 16 * 19, y: 26 + Math.floor(i / 16) * 19 });
+
+  const hunt = [
+    [t('Compute the hash', 'Bereken de hash', 'Calculer le hachage'), t('The packet ends with another 20 02, in decimal 32 and 2. 32 × 37 + 2 = 1186, and 1186 modulo 512 is 162.', 'Het pakket eindigt met nog een 20 02, in decimalen 32 en 2. 32 × 37 + 2 = 1186, en 1186 modulo 512 is 162.', 'Le paquet se termine par un autre 20 02, soit 32 et 2 en décimal. 32 × 37 + 2 = 1186, et 1186 modulo 512 donne 162.')],
+    [t('Entry 162 holds 108', 'In vakje 162 staat 108', 'L’entrée 162 contient 108'), t('The search jumps to position 108. All 8 remaining bytes match, so it can stop here.', 'De zoektocht springt naar positie 108. Alle 8 resterende bytes kloppen, dus mag ze hier stoppen.', 'La recherche saute à la position 108. Les 8 octets restants correspondent\u00a0: elle peut s’arrêter ici.')],
+    [t('If the match had been shorter', 'Als de herhaling korter was geweest', 'Si la répétition avait été plus courte'), t('The search would continue with the previous position in the list, 60.', 'Dan ging de zoektocht verder met de vorige positie in de lijst, 60.', 'La recherche continuerait avec la position précédente de la liste, 60.')],
+    [t('End of the list', 'Einde van de lijst', 'Fin de la liste'), t('Position 60 has no predecessor. This list has 2 candidates, out of 132 positions.', 'Positie 60 heeft geen voorganger. Deze lijst telt 2 kandidaten, op 132 posities.', 'La position 60 n’a pas de prédécesseur. Cette liste compte 2 candidats, sur 132 positions.')],
+  ];
+
+  // ---- The versions: [name, what changed, cycles for the DIO, cycles for 39 packets, flash more than the first, RAM] ----
+  const totals = [661042, 599608, 436909, 398830, 247934];
+  const all = [[t('Version in the paper', 'Versie in de paper', 'Version de l’article'), t('Compares every byte with everything before it.', 'Vergelijkt elke byte met alles ervoor.', 'Compare chaque octet à tout ce qui précède.'), initialCycles, 3678939, 0, 128]]
+    .concat(versions.map((v, i) => [v[0], v[1], v[2], totals[i], v[3], v[4]]))
+    .concat([[t('Skip useless pairs', 'Nutteloze paren overslaan', 'Sauter les paires inutiles'), t('An experiment, not finished yet.', 'Een experiment, nog niet afgerond.', 'Une expérience, pas encore terminée.'), 12373, 224650, 4420, 996]]);
+  const number = (n, digits) => n.toFixed(digits).replace('.', t('.', ',', ','));
+  const factor = (before, after) => number(before / after, 1) + '×';
+  const change = (before, after) => `${after > before ? '+' : '−'}${Math.round(Math.abs(after / before - 1) * 100)}${t('', '', '\u00a0')}%`;
+  const milliseconds = (cycles, digits) => number(cycles / 64000, digits) + '\u00a0ms'; // at 64 MHz
+  // The version in the paper next to the one with the lists: [what, before, after, difference]
+  const paperVersion = all[0], listVersion = all[5];
+  const gains = [
+    [t('Time for the DIO', 'Tijd voor de DIO', 'Temps pour le DIO'), milliseconds(paperVersion[2], 1), milliseconds(listVersion[2], 2), t(`${factor(paperVersion[2], listVersion[2])} faster`, `${factor(paperVersion[2], listVersion[2])} sneller`, `${factor(paperVersion[2], listVersion[2])} plus rapide`)],
+    [t('Time for all 39 packets', 'Tijd voor alle 39 pakketten', 'Temps pour les 39 paquets'), milliseconds(paperVersion[3], 0), milliseconds(listVersion[3], 1), t(`${factor(paperVersion[3], listVersion[3])} faster`, `${factor(paperVersion[3], listVersion[3])} sneller`, `${factor(paperVersion[3], listVersion[3])} plus rapide`)],
+    ['RAM', `${paperVersion[5]} ${t('B', 'B', 'o')}`, `${count(listVersion[5])} ${t('B', 'B', 'o')}`, `+${listVersion[5] - paperVersion[5]} ${bytes}`],
+    ['Flash', t('paper version', 'paperversie', 'version de l’article'), `+${number(listVersion[4] / 1000, 1)} ${t('kB', 'kB', 'ko')}`, `+${count(listVersion[4])} ${bytes}`],
+  ];
+  // Every packet: [name, bytes, bytes after compression, cycles in the paper, cycles with the lists]
+  const packets = [
+    ['RPL DIS', 8, 6, 8371, 1890],
+    ['RPL DIO', 92, 52, 104587, 11589],
+    ['RPL DAO', 50, 27, 45519, 5245],
+    ['Neighbor Solicitation', 48, 26, 43104, 4667],
+    ['Router Solicitation', 24, 12, 17242, 3174],
+    ['Router Advertisement', 96, 58, 109894, 11256],
+    ['DTLS data', 42, 27, 51287, 3963],
+    ['DTLS data, 2', 35, 22, 38466, 3727],
+    ['DTLS handshake', 67, 53, 124367, 6558],
+    ['RPL DIS, solicited information', 27, 25, 34951, 4493],
+    ['RPL DIO, ETX', 52, 44, 74264, 6438],
+    ['RPL DIO, prefix', 76, 52, 95589, 9067],
+    ['RPL DAO, non-storing', 66, 27, 41435, 5063],
+    ['RPL DAO, 3 targets', 74, 43, 80088, 8189],
+    ['RPL DAO-ACK', 8, 9, 11624, 1786],
+    ['Neighbor Advertisement, ARO', 40, 25, 34331, 5614],
+    ['ICMPv6 Echo Request', 64, 64, 137467, 5072],
+    ['ICMPv6 Port Unreachable', 76, 46, 104229, 6476],
+    ['MLD report', 48, 22, 30548, 6422],
+    ['CoAP GET', 21, 22, 33373, 2511],
+    ['CoAP discovery', 25, 26, 41057, 2815],
+    ['CoAP link format', 138, 96, 223956, 12001],
+    ['CoAP Observe', 19, 20, 29633, 2705],
+    ['CoAP SenML JSON', 111, 101, 227182, 11244],
+    ['CoAP SenML CBOR', 74, 75, 170910, 6833],
+    ['LwM2M register', 95, 75, 151233, 9976],
+    ['LwM2M device', 108, 107, 296540, 9560],
+    ['CoAP block transfer', 77, 78, 182217, 6082],
+    ['CoAP OSCORE', 53, 54, 107659, 4449],
+    ['DTLS ClientHello', 103, 88, 228475, 11598],
+    ['DTLS, encrypted CoAP', 77, 64, 157849, 6001],
+    ['MQTT-SN CONNECT', 15, 16, 21290, 2789],
+    ['MQTT-SN PUBLISH', 48, 48, 89795, 4837],
+    ['DNS query', 34, 30, 49709, 5924],
+    ['DNS response', 62, 42, 72319, 7876],
+    ['NTP request', 48, 17, 37810, 6390],
+    ['DHCPv6 Solicit', 50, 35, 59319, 7552],
+    ['SNMP GET', 43, 43, 74496, 5571],
+    ['Syslog', 95, 94, 236754, 10531],
+  ];
+  // The DIO is drawn last, on top of its neighbours
+  packets.sort((a, b) => (a[0] === 'RPL DIO') - (b[0] === 'RPL DIO'));
+  // The names that are written in the drawing: [sideways, down, alignment], in the wide and in the narrow one
+  const named = {
+    'RPL DIO': [[0, 28, 'middle'], [0, -13, 'middle']],
+    'LwM2M device': [[-14, 6, 'end'], [-11, 5, 'end']],
+    'RPL DIS': [[14, 6, 'start'], [0, 21, 'middle']],
+    'MLD report': [[0, 28, 'middle']],
+    'RPL DAO-ACK': [[0, 28, 'middle']],
+  };
+
+  const slow = [
+    'fn compress(&mut self) {',
+    '    while self.i < self.src.len() {',
+    '        let zeros = self.count_zeros();',
+    '        let (src_f, src_b, dst_f) = self.find_best_match();',
+    '        // Write a back-reference, a run of zeros or a literal,',
+    '        // and move self.i past it.',
+    '    }',
+    '}',
+    '',
+    'fn find_best_match(&self) -> (usize, usize, usize) {',
+    '    let mut best_count = 0;',
+    '    let mut src_f = 0; // where the match starts in the packet',
+    '    let mut src_b = 0; // where it ends',
+    '    let mut dst_f = 0; // where the earlier copy starts',
+    '',
+    '    let haystack = &self.src[self.i..];',
+    '',
+    '    // The dictionary: both addresses and the bytes from the RFC.',
+    '    for j in 0..48 {',
+    '        let needle = &self.dst[j..];',
+    '        let count = haystack',
+    '            .iter()',
+    '            .enumerate()',
+    '            .take_while(|(k, b)| needle[*k] == **b)',
+    '            .count();',
+    '',
+    '        if count > 1 && best_count <= count {',
+    '            src_f = self.i;',
+    '            src_b = self.i + count;',
+    '            dst_f = j;',
+    '            best_count = count;',
+    '        }',
+    '    }',
+    '',
+    '    // The part of the packet that is already compressed.',
+    '    for j in 0..self.i {',
+    '        let needle = &self.src[j..];',
+    '        let count = haystack',
+    '            .iter()',
+    '            .enumerate()',
+    '            .take(self.i - j)',
+    '            .take_while(|(k, b)| needle[*k] == **b)',
+    '            .count();',
+    '',
+    '        if count > 1 && best_count <= count {',
+    '            src_f = self.i;',
+    '            src_b = self.i + count;',
+    '            dst_f = j + 48;',
+    '            best_count = count;',
+    '        }',
+    '    }',
+    '',
+    '    (src_f, src_b, dst_f)',
+    '}',
+  ].join('\n');
+  const fast = ['// simplified', 'let mut pos = last[hash(ahead[0], ahead[1])];', 'while pos != 0 {', '    let start = pos - 1;', '    let len = common_prefix(&history[start..], ahead);', '    if len > best.len {', '        best = Match { start, len };', '    }', '    pos = previous[pos];', '}'].join('\n');
+  const overflow = ['let na = (18 - 2) / 8;           // 2, but the format has one bit for it', 'let code = 0b1010_0000 | na << 4; // 2 << 4 = 0b0010_0000: already set!'].join('\n');
+
+-
+  // Colour Rust while building, so that the page needs no script for it. The order matters: the first kind that fits wins.
+  const kinds = [
+    ['comment', '\\/\\/.*'],
+    ['number', '\\b(?:0[xb][\\da-f_]+|\\d[\\d_]*)\\b'],
+    ['keyword', '\\b(?:let|mut|const|for|in|while|if|else|return|fn|self)\\b'],
+    ['type', '\\b(?:u8|u32|usize|[A-Z][a-z]\\w*)\\b'],
+    ['call', '\\b[a-z_]\\w*(?=\\()'],
+  ];
+  const rust = new RegExp(kinds.map(kind => `(${kind[1]})`).join('|'), 'g');
+  const escaped = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const highlight = text => {
+    let html = '', at = 0;
+    for (const match of text.matchAll(rust)) {
+      const kind = kinds[match.slice(1).findIndex(group => group !== undefined)][0];
+      html += `${escaped(text.slice(at, match.index))}<span class="${kind}">${escaped(match[0])}</span>`;
+      at = match.index + match[0].length;
+    }
+    return html + escaped(text.slice(at));
+  };
+
+-
+  // Set the byte values in a sentence apart. "de" is left out, since it is a word in Dutch and French.
+  const byte = '(?!de\\b)[0-9a-f]{2}';
+  const byteValues = new RegExp(`\\b(?:${byte}(?: ${byte})+|00|01|20|7f|fe)\\b(?! ?[×%])`, 'g');
+  const withBytes = text => text.replace(byteValues, '<code class="byte">$&</code>');
+
+mixin code(text)
+  pre.source-code(tabindex="0" lang="en"): code!= highlight(text)
+
+//- Every earlier byte as a small square. order: the places that are tried, one after the other, `step` at a time
+mixin places(label, total, order, hit, step)
+  .places(role="img" aria-label=label)
+    each _, i in range(0, total)
+      - const turn = order.indexOf(i);
+      i(class=[turn >= 0 && 'tried', i === hit && 'hit'] style=turn >= 0 && `--n:${Math.floor(turn / (step || 1))}`)
+
+mixin runAgain
+  button.again(type="button" hidden)= t('Run again', 'Opnieuw', 'Recommencer')
+
+//- What an idea brought: the cycles for the DIO, before and after
+mixin score(before, after)
+  .score
+    p #{t('Cycles for this packet', 'Cycli voor dit pakket', 'Cycles pour ce paquet')}
+      b #{count(before)} → #{count(after)}
+    .meter(aria-hidden="true")
+      i.was(style=`--size:${(before / initialCycles * 100).toFixed(1)}`)
+      i(style=`--size:${(after / initialCycles * 100).toFixed(1)}`)
+
+//- Every packet as a dot: how much of it is left after compression, and how much faster that went
+mixin packetPlot(down)
+  -
+    const w = down ? 340 : 1200, h = down ? 400 : 460, left = down ? 34 : 50, bottom = h - (down ? 58 : 62), top = 40;
+    const x = share => left + (share - .3) / .9 * (w - left - 12), y = times => bottom - times / 35 * (bottom - top);
+  svg.drawing.explained.packets(class=down ? 'down' : 'across' viewBox=`0 0 ${w} ${h}` role="group" aria-label=t('Speedup of 39 packets', 'Versnelling van 39 pakketten', 'Accélération de 39 paquets'))
+    text.title(x="0" y="18")= t('Times faster than in the paper', 'Aantal keer sneller dan in de paper', 'Fois plus rapide que dans l’article')
+    each times in [0, 10, 20, 30]
+      line.grid(class=times ? '' : 'base' x1=left x2=w y1=y(times) y2=y(times))
+      text.axis(x=left - 8 y=y(times) + 6 text-anchor="end")= times ? times + '×' : 0
+    each share in [.4, .6, .8, 1]
+      text.axis(x=x(share) y=bottom + 24 text-anchor="middle") #{Math.round(share * 100)}%
+    text.axis(x=w y=bottom + 50 text-anchor="end")= t('Size after compression', 'Grootte na compressie', 'Taille après compression')
+    each p in packets
+      -
+        const at = [round(x(p[2] / p[1])), round(y(p[3] / p[4]))], r = down ? 5 : 7;
+        const story = t(`${p[1]} bytes become ${p[2]}. From ${count(p[3])} to ${count(p[4])} cycles.`, `${p[1]} bytes worden er ${p[2]}. Van ${count(p[3])} naar ${count(p[4])} cycli.`, `${p[1]} octets deviennent ${p[2]}. De ${count(p[3])} à ${count(p[4])} cycles.`);
+      g&attributes(explain(p[0], `${p[0]}: ${factor(p[3], p[4])}`, story, !down))
+        circle.target(cx=at[0] cy=at[1] r=down ? 11 : 14)
+        circle.dot(class=p[0] === 'RPL DIO' ? 'chosen' : '' cx=at[0] cy=at[1] r=r)
+        - const spot = (named[p[0]] || [])[down ? 1 : 0];
+        if spot
+          text(x=at[0] + spot[0] y=at[1] + spot[1] text-anchor=spot[2])= p[1] === 8 ? `${p[0]}, 8 ${t('B', 'B', 'o')}` : p[0]
+
+mixin byteRow(values, colour)
+  .bytes(class=colour)
+    each value in values
+      i= value
+
+-
+  // What the search says: nothing, one byte, more bytes, the longest
+  const searching = t(['Nothing the same from here.', '1 byte is the same from here.', '{n} bytes are the same from here.', 'Longest so far: {n}.'], ['Vanaf hier is niets gelijk.', 'Vanaf hier is 1 byte gelijk.', 'Vanaf hier zijn {n} bytes gelijk.', 'Langste tot nu toe: {n}.'], ['Rien de pareil à partir d’ici.', '1 octet est identique à partir d’ici.', '{n} octets sont identiques à partir d’ici.', 'Le plus long jusqu’ici\u00a0: {n}.']);
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['where-was-the-time-going', t('Where was the time going?', 'Waar ging de tijd naartoe?', 'Où passait le temps\u00a0?')],
+    ['one-search-up-close', t('One search, up close', 'Eén zoektocht van dichtbij', 'Une recherche vue de près')],
+    ['idea-1-search-for-pairs-of-bytes', t('Idea 1: search for pairs of bytes', 'Idee 1: zoek op paren van bytes', 'Idée 1\u00a0: chercher des paires d’octets')],
+    ['idea-2-stop-when-nothing-can-be-better', t('Idea 2: stop when nothing can be better', 'Idee 2: stop als niets nog beter kan', 'Idée 2\u00a0: s’arrêter quand rien ne peut être meilleur')],
+    ['idea-3-compare-four-bytes-at-a-time', t('Idea 3: compare four bytes at a time', 'Idee 3: vergelijk vier bytes tegelijk', 'Idée 3\u00a0: comparer quatre octets à la fois')],
+    ['idea-4-keep-a-hash-table-of-pairs', t('Idea 4: keep a hash table of pairs', 'Idee 4: hou een hashtabel van paren bij', 'Idée 4\u00a0: tenir une table de hachage des paires')],
+    ['the-first-version-had-a-bug', t('The first version had a bug', 'De eerste versie had een bug', 'La première version avait un bug')],
+    ['what-it-gained-and-what-it-costs', t('What it gained, and what it costs', 'Wat het opleverde, en wat het kost', 'Ce qu’on y gagne, et ce que cela coûte')],
+    ['beyond-ghc', t('Beyond GHC', 'Verder dan GHC', 'Au-delà de GHC')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
+html(lang=page)
+  +head(title, description, path, 'article', structuredData)
+  body
+    +header(path, home(page))
+    main.article
+      section.hero.wrap
+        h1= t('Optimizing a 6LoWPAN-GHC compressor', 'Een 6LoWPAN-GHC-compressor optimaliseren', 'Optimiser un compresseur 6LoWPAN-GHC')
+        p.lead= t('GHC shortens packets by pointing back to bytes the receiver already has. Finding those bytes took my first compressor 104,587 cycles for one packet of 92 bytes. The current one needs 11,589 and produces output of the same size.', 'GHC verkort pakketten door te verwijzen naar bytes die de ontvanger al heeft. Die bytes vinden kostte mijn eerste compressor 104.587 cycli voor één pakket van 92 bytes. De huidige heeft er 11.589 nodig, en het resultaat is even klein.', 'GHC raccourcit les paquets en renvoyant à des octets que le destinataire possède déjà. Les trouver coûtait 104\u00a0587 cycles à mon premier compresseur, pour un paquet de 92 octets. L’actuel en demande 11\u00a0589, pour un résultat de la même taille.')
+        +contents
+      +whereAmI
+
+      +summary([
+        t('Four changes to the search bring one packet from 104,587 cycles to 11,589, nine times fewer. The output stays the same size.', 'Vier wijzigingen aan de zoektocht brengen één pakket van 104.587 cycli naar 11.589, negen keer minder. Het resultaat blijft even klein.', 'Quatre changements à la recherche font passer un paquet de 104\u00a0587 cycles à 11\u00a0589, neuf fois moins. Le résultat garde la même taille.'),
+        t('The price is memory: 1,016 bytes of stack instead of 128, and about 4.3 kB more flash.', 'De prijs is geheugen: 1.016 bytes stack in plaats van 128, en ongeveer 4,3 kB meer flash.', 'Le prix est la mémoire\u00a0: 1\u00a0016 octets de pile au lieu de 128, et environ 4,3\u00a0ko de flash en plus.'),
+        t('I counted the cycles in an emulator of the Cortex-M4, not on real hardware.', 'Ik telde de cycli in een emulator van de Cortex-M4, niet op echte hardware.', 'J’ai compté les cycles dans un émulateur du Cortex-M4, pas sur du vrai matériel.'),
+      ])
+
+      section.wrap
+        +heading('where-was-the-time-going')
+        p
+          a(href=home(page) + '6lowpan-ghc/')= t('Generic Header Compression', 'Generic Header Compression', 'Generic Header Compression')
+          |
+          | #{t('replaces bytes that occurred before with a back-reference: a distance and a length, for example 16 bytes from 48 bytes back. That reference takes one or two bytes, sometimes a few more.', 'vervangt bytes die al eens voorkwamen door een verwijzing: een afstand en een lengte, bijvoorbeeld 16 bytes van 48 bytes terug. Zo’n verwijzing kost één of twee bytes, soms enkele meer.', 'remplace les octets déjà apparus par une référence\u00a0: une distance et une longueur, par exemple 16 octets pris 48 octets plus tôt. Cette référence prend un ou deux octets, parfois quelques-uns de plus.')}
+        p= t('Decoding one is a copy from memory. Encoding is the expensive side, because the compressor first has to find the earlier copy, and it has to do that many times per packet.', 'Zo’n verwijzing lezen is gewoon kopiëren uit het geheugen. Ze maken is de dure kant, want de compressor moet de eerdere kopie eerst vinden, en dat vele keren per pakket.', 'La lire revient à copier des octets en mémoire. C’est la produire qui coûte cher, car le compresseur doit d’abord trouver la copie précédente, et cela de nombreuses fois par paquet.')
+        p= t('This is the search from the version that Diana Deac and I used in our paper, without its assertions:', 'Dit is de zoekfunctie uit de versie die Diana Deac en ik in onze paper gebruikten, zonder de assertions:', 'Voici la recherche de la version que Diana Deac et moi avons utilisée dans notre article, sans ses assertions\u00a0:')
+        +code(slow)
+        p!= t('At position <code>i</code>, the two loops try <code>48 + i</code> starting points, and compare byte by byte from each one. This repeats for every position that is not covered by a match or a run of zeros. In a packet of 92 bytes, that adds up to 3,380 starting points.', 'Op positie <code>i</code> proberen de twee lussen <code>48 + i</code> beginpunten, en vanaf elk daarvan vergelijken ze byte per byte. Dat herhaalt zich voor elke positie die niet in een herhaling of een rij nullen valt. In een pakket van 92 bytes zijn dat samen 3.380 beginpunten.', 'À la position <code>i</code>, les deux boucles essaient <code>48 + i</code> points de départ, et comparent octet par octet à partir de chacun. Cela se répète pour chaque position qui n’est pas couverte par une répétition ou une suite de zéros. Dans un paquet de 92 octets, cela fait 3\u00a0380 points de départ.')
+
+      section.ruled
+        .wrap
+          +heading('one-search-up-close')
+          p
+            | #{t('The packet is a DIO from', 'Het pakket is een DIO uit', 'Le paquet est un DIO du')}
+            |
+            a(href=rfc(7400)) RFC 7400
+            | . #{t('Say the compressor has handled the first 60 bytes. These 16 come next, an IPv6 address:', 'Stel dat de compressor de eerste 60 bytes verwerkt heeft. Nu volgen deze 16, een IPv6-adres:', 'Supposons que le compresseur a traité les 60 premiers octets. Les 16 suivants forment une adresse IPv6\u00a0:')}
+          .memory.looking
+            p.what= t('Coming next', 'Wat nu komt', 'La suite')
+            +byteRow(ahead, 'pink')
+          p= t('It may refer to those 60 bytes, and to a dictionary of 48 bytes that both sides know: the two addresses from the IPv6 header, and 16 bytes fixed by the RFC. That gives 108 possible starting points.', 'Hij mag verwijzen naar die 60 bytes, en naar een woordenboek van 48 bytes dat beide kanten kennen: de twee adressen uit de IPv6-header, en 16 bytes die de RFC vastlegt. Dat geeft 108 mogelijke beginpunten.', 'Il peut renvoyer à ces 60 octets, et à un dictionnaire de 48 octets connu des deux côtés\u00a0: les deux adresses de l’en-tête IPv6, et 16 octets fixés par le RFC. Cela donne 108 points de départ possibles.')
+          .player(data-last="3" data-search=JSON.stringify(searching))
+            ol.captions(aria-live="polite")
+              each step, i in walk
+                li(data-show=i)
+                  b!= withBytes(step[0])
+                  |  
+                  | !{withBytes(step[1])}
+            +stepButtons
+            .memory
+              each row, r in rows
+                p.what(class=r === 3 ? 'first' : '')= row[0]
+                .bytes(class=r === 3 ? 'first' : '')
+                  each value, n in earlier.slice(row[1], row[1] + 16)
+                    - const i = row[1] + n;
+                    i.source.blue(data-hot=hot[i])= value
+            p.told(aria-live="polite")= t('Or search yourself: point at a byte, or tap it, to compare from there.', 'Of zoek zelf: wijs een byte aan, of tik erop, om vanaf daar te vergelijken.', 'Ou cherchez vous-même\u00a0: pointez ou touchez un octet pour comparer à partir de là.')
+
+      section.ruled
+        .wrap
+          +heading('idea-1-search-for-pairs-of-bytes')
+          .idea
+            div
+              p!= withBytes(t('A single byte is a poor search key, and 00 is the worst one: in the example here, 42 of the 82 earlier bytes are 00. A pair of bytes occurs far less often, so fewer candidates are left to compare.', 'Eén byte is een slechte zoeksleutel, en 00 is de slechtste: in het voorbeeld hier zijn 42 van de 82 eerdere bytes 00. Een paar bytes komt veel minder vaak voor, dus blijven er minder kandidaten over om te vergelijken.', 'Un seul octet est une mauvaise clé de recherche, et 00 est la pire\u00a0: dans l’exemple présenté ici, 42 des 82 octets précédents valent 00. Une paire d’octets est bien moins fréquente, et il reste donc moins de candidats à comparer.'))
+              p= t('Searching for pairs loses nothing, because a match of one byte never pays off: the reference itself takes at least one byte.', 'Zoeken op paren kost geen compressie, want een herhaling van één byte levert nooit iets op: de verwijzing zelf kost minstens één byte.', 'Chercher des paires ne fait rien perdre, car une répétition d’un seul octet ne rapporte jamais rien\u00a0: la référence elle-même prend au moins un octet.')
+              p!= withBytes(t('Which pair to search for depends on what has to be beaten. To improve on a length of <code>n</code>, a candidate must also match at byte <code>n + 1</code>, so the search tests the pair at that end. Take the bytes 00 00 01 00 00 further on in this packet.', 'Naar welk paar je zoekt, hangt af van wat je moet verslaan. Om beter te doen dan een lengte <code>n</code>, moet een kandidaat ook kloppen op byte <code>n + 1</code>, dus test de zoektocht het paar aan dat einde. Neem de bytes 00 00 01 00 00, elders in dit pakket.', 'La paire à chercher dépend de ce qu’il faut battre. Pour dépasser une longueur <code>n</code>, un candidat doit aussi correspondre à l’octet <code>n + 1</code>\u00a0: la recherche teste donc la paire à cette extrémité. Prenons les octets 00 00 01 00 00, ailleurs dans ce paquet.'))
+              p!= withBytes(t('GHC already encodes the two zeros as one byte, so a match only wins if it also has the 01. Searching for 00 01 leaves 2 of the 30 candidates.', 'GHC codeert die twee nullen al als één byte, dus wint een herhaling pas als ze ook de 01 heeft. Zoeken naar 00 01 laat 2 van de 30 kandidaten over.', 'GHC code déjà les deux zéros en un seul octet\u00a0: une répétition ne gagne donc que si elle contient aussi le 01. Chercher 00 01 ne laisse que 2 des 30 candidats.'))
+            .race
+              .lanes
+                div
+                  h3!= withBytes(t('Search for 00 00', 'Zoek op 00 00', 'Chercher 00 00'))
+                  p #[b= starts('0000', 82).length] #{t('places to try', 'plaatsen om te proberen', 'endroits à essayer')}
+                  +places(t('30 of the 82 earlier bytes start with 00 00', '30 van de 82 eerdere bytes beginnen met 00 00', '30 des 82 octets précédents commencent par 00 00'), 82, back(starts('0000', 82)))
+                div
+                  h3!= withBytes(t('Search for 00 01', 'Zoek op 00 01', 'Chercher 00 01'))
+                  p #[b= starts('0001', 82).length] #{t('places to try', 'plaatsen om te proberen', 'endroits à essayer')}
+                  +places(t('2 of the 82 earlier bytes start with 00 01', '2 van de 82 eerdere bytes beginnen met 00 01', '2 des 82 octets précédents commencent par 00 01'), 82, back(starts('0001', 82)), 44)
+              +runAgain
+          +score(initialCycles, versions[0][2])
+
+      section.ruled
+        .wrap
+          +heading('idea-2-stop-when-nothing-can-be-better')
+          .idea
+            div
+              p= t('The first version always scans the whole history, even after a perfect match. The new one searches backwards, from the closest byte to the furthest. A match further away never has a shorter code, so it has to be longer to win.', 'De eerste versie doorzoekt altijd de hele geschiedenis, zelfs na een perfecte treffer. De nieuwe zoekt achterwaarts, van de dichtste byte naar de verste. Een herhaling verder weg heeft nooit een kortere code, en moet dus langer zijn om te winnen.', 'La première version parcourt toujours tout l’historique, même après une répétition parfaite. La nouvelle cherche à reculons, de l’octet le plus proche au plus lointain. Une répétition plus lointaine n’a jamais un code plus court\u00a0: elle doit donc être plus longue pour gagner.')
+              p!= withBytes(t('That gives a simple reason to stop. The packet ends with 20 02 0d b8 00 00 00 00, and the closest candidate, 24 bytes back, matches all 8 bytes. With no bytes left, a longer match cannot exist.', 'Dat geeft een eenvoudige reden om te stoppen. Het pakket eindigt met 20 02 0d b8 00 00 00 00, en de dichtste kandidaat, 24 bytes terug, klopt voor alle 8 bytes. Er zijn geen bytes meer over, dus kan er geen langere herhaling bestaan.', 'Cela donne une raison simple de s’arrêter. Le paquet se termine par 20 02 0d b8 00 00 00 00, et le candidat le plus proche, 24 octets plus tôt, correspond sur les 8 octets. Comme il ne reste aucun octet, une répétition plus longue ne peut pas exister.'))
+            .race
+              .lanes
+                div
+                  h3= t('First version', 'Eerste versie', 'Première version')
+                  p #[b 132] #{t('places, from front to back', 'plaatsen, van voor naar achter', 'endroits, du début à la fin')}
+                  +places(t('The first version tries all 132 places', 'De eerste versie probeert alle 132 plaatsen', 'La première version essaie les 132 endroits'), 132, range(0, 132), 108)
+                div
+                  h3= t('New version', 'Nieuwe versie', 'Nouvelle version')
+                  p #[b 1] #{t('place', 'plaats', 'endroit')}
+                  +places(t('The new version tries 1 place', 'De nieuwe versie probeert 1 plaats', 'La nouvelle version essaie 1 endroit'), 132, [108], 108)
+              +runAgain
+          +score(versions[0][2], versions[1][2])
+
+      section.ruled
+        .wrap
+          +heading('idea-3-compare-four-bytes-at-a-time')
+          .idea
+            div
+              p= t('A Cortex-M4 has 32-bit registers, and comparing two of them takes the same time whether they hold one byte or four.', 'Een Cortex-M4 heeft registers van 32 bits, en er twee vergelijken duurt even lang of er nu één byte in zit of vier.', 'Un Cortex-M4 a des registres de 32 bits, et en comparer deux prend le même temps, qu’ils contiennent un octet ou quatre.')
+              p!= withBytes(t('In the search for 20 02 from before, the match is the 47th place from the end. Byte by byte, that takes 47 comparisons. With four in a word, it takes 12.', 'In de zoektocht naar 20 02 van daarnet is de treffer de 47e plaats vanaf het einde. Byte per byte zijn dat 47 vergelijkingen. Met vier in één woord zijn het er 12.', 'Dans la recherche de 20 02 de tout à l’heure, la répétition est au 47e endroit depuis la fin. Octet par octet, il faut 47 comparaisons. Avec quatre octets par mot, il en faut 12.'))
+            .race
+              .lanes
+                div
+                  h3= t('One at a time', 'Eén tegelijk', 'Un à la fois')
+                  p #[b 47] #{t('comparisons', 'vergelijkingen', 'comparaisons')}
+                  +places(t('47 comparisons, one place each', '47 vergelijkingen, telkens één plaats', '47 comparaisons, un endroit chaque fois'), 108, back(range(60, 107)), 60)
+                div
+                  h3= t('Four at a time', 'Vier tegelijk', 'Quatre à la fois')
+                  p #[b 12] #{t('comparisons', 'vergelijkingen', 'comparaisons')}
+                  +places(t('12 comparisons, four places each', '12 vergelijkingen, telkens vier plaatsen', '12 comparaisons, quatre endroits chaque fois'), 108, back(range(59, 107)), 60, 4)
+              +runAgain
+          h3= t('Finding one byte inside a word', 'Eén byte vinden in een woord', 'Trouver un octet dans un mot')
+          .idea
+            div
+              p= t('XOR gives 0 where two bytes are equal. So load four bytes, and XOR them with a word that repeats the wanted byte four times.', 'XOR geeft 0 waar twee bytes gelijk zijn. Laad dus vier bytes, en doe een XOR met een woord waarin de gezochte byte vier keer staat.', 'XOR donne 0 là où deux octets sont égaux. On charge donc quatre octets, et on fait un XOR avec un mot qui répète quatre fois l’octet cherché.')
+              p!= withBytes(t('The second byte becomes zero, so the 20 is there. The real code does this for both bytes of the pair and combines the results with an OR, so a zero means that both match.', 'De tweede byte wordt nul, dus daar staat de 20. De echte code doet dit voor beide bytes van het paar en combineert de resultaten met een OR, zodat een nul betekent dat ze allebei kloppen.', 'Le deuxième octet devient zéro\u00a0: le 20 est donc là. Le vrai code fait cela pour les deux octets de la paire et combine les résultats avec un OR, si bien qu’un zéro signifie que les deux correspondent.'))
+            .xor
+              each row in [[t('In memory', 'In het geheugen', 'En mémoire'), ['00', '20', '02', '0d'], 'blue'], [t('What I look for', 'Wat ik zoek', 'Ce que je cherche'), ['20', '20', '20', '20'], 'orange'], ['XOR', ['20', '00', '22', '2d'], 'radio']]
+                p.what= row[0]
+                .bytes(class=row[2])
+                  each value in row[1]
+                    i(class=row[0] === 'XOR' && value === '00' ? 'found' : '')= value
+          details.deeper
+            summary= t('For the curious: finding that zero without a loop', 'Voor wie meer wil weten: die nul vinden zonder lus', 'Pour les curieux\u00a0: trouver ce zéro sans boucle')
+            div
+              p!= withBytes(t('Add 7f to the lowest 7 bits of each byte. If any of those bits is set, the sum carries into bit 7. OR-ing the original back in covers bytes where only bit 7 was set. Now bit 7 is clear only in bytes that were zero, and inverting the word leaves one set bit per zero byte. The sum is at most fe, so no carry reaches the next byte.', 'Tel 7f op bij de laagste 7 bits van elke byte. Staat een van die bits aan, dan loopt de som over in bit 7. Een OR met de oorspronkelijke waarde dekt de bytes waarin enkel bit 7 aan stond. Nu is bit 7 enkel nog uit in bytes die nul waren, en omkeren geeft één bit per nulbyte. De som is hoogstens fe, dus loopt er nooit iets over in de volgende byte.', 'On ajoute 7f aux 7 bits les plus bas de chaque octet. Si l’un de ces bits est à 1, la somme déborde dans le bit 7. Un OR avec la valeur d’origine couvre les octets où seul le bit 7 était à 1. Le bit 7 n’est alors à 0 que dans les octets nuls, et l’inversion laisse un bit à 1 par octet nul. La somme vaut au plus fe\u00a0: aucune retenue n’atteint l’octet suivant.'))
+              +code(['const LOW: u32 = 0x7f7f_7f7f;', 'let equal = !(((diff & LOW) + LOW) | diff | LOW);'].join('\n'))
+          +score(versions[1][2], versions[2][2])
+
+      section.ruled
+        .wrap
+          +heading('idea-4-keep-a-hash-table-of-pairs')
+          .idea
+            div
+              p= t('So far the search still reads through the history, only faster. The compressor can also record where each pair occurred while it works, and look the positions up.', 'Tot hier leest de zoektocht nog altijd de hele geschiedenis door, alleen sneller. De compressor kan tijdens het werk ook bijhouden waar elk paar voorkwam, en die posities gewoon opzoeken.', 'Jusqu’ici, la recherche parcourt toujours l’historique, seulement plus vite. Le compresseur peut aussi noter pendant son travail où chaque paire est apparue, et retrouver ces positions directement.')
+              p!= t('One byte for each of the 65,536 possible pairs would already take 64 kB of RAM. I use a hash table with 512 entries. The hash of a pair <code>(a, b)</code> is <code>(a * 37 + b) % 512</code>.', 'Eén byte voor elk van de 65.536 mogelijke paren zou al 64 kB RAM kosten. Ik gebruik een hashtabel met 512 vakjes. De hash van een paar <code>(a, b)</code> is <code>(a * 37 + b) % 512</code>.', 'Un octet pour chacune des 65\u00a0536 paires possibles prendrait déjà 64 ko de RAM. J’utilise une table de hachage de 512 entrées. Le hachage d’une paire <code>(a, b)</code> est <code>(a * 37 + b) % 512</code>.')
+              p= t('Each entry holds the most recent position with that hash. A second array holds, for every position, the previous one with the same hash. Together they form a linked list that runs from the closest candidate to the furthest, the order that idea 2 needs.', 'Elk vakje bevat de recentste positie met die hash. Een tweede array bevat voor elke positie de vorige met dezelfde hash. Samen vormen ze een gelinkte lijst van de dichtste kandidaat naar de verste, de volgorde die idee 2 nodig heeft.', 'Chaque entrée contient la position la plus récente ayant ce hachage. Un second tableau contient, pour chaque position, la précédente de même hachage. Ensemble, ils forment une liste chaînée du candidat le plus proche au plus lointain, l’ordre dont l’idée 2 a besoin.')
+            .player(data-last="3")
+              svg.hunt(viewBox="0 0 484 206" role="img" aria-label=t('Entry 162 points to position 108, which points to position 60', 'Vakje 162 wijst naar positie 108, die naar positie 60 wijst', 'L’entrée 162 mène à la position 108, qui mène à la position 60'))
+                text(x="0" y="14")= t('Hash table', 'Hashtabel', 'Table de hachage')
+                text(x="176" y="14")= t('Earlier bytes', 'Eerdere bytes', 'Octets précédents')
+                each number, d in [160, 161, 162, 163, 164]
+                  - const y = 26 + d * 35, place = lastIn(number);
+                  g.entry(data-hot=number === 162 ? '0 1' : false)
+                    rect(x="0" y=y width="112" height="29" rx="4")
+                    text(x="10" y=y + 20)= number
+                    text.inside(x="102" y=y + 20 text-anchor="end")= place === undefined ? '–' : place
+                each i in range(0, 132)
+                  rect.place(x=cell(i).x y=cell(i).y width="16" height="16" rx="3" data-hot=i === 108 ? '1 2' : i === 60 ? '2 3' : false)
+                path.hop(data-show="1 2 3" d=`M112 ${26 + 2 * 35 + 14.5}C150 ${26 + 2 * 35 + 14.5} 150 200 270 200S${cell(108).x + 8} 190 ${cell(108).x + 8} ${cell(108).y + 21}m-5 5l5 -6l5 6`)
+                path.hop(data-show="2 3" d=`M${cell(108).x + 19} ${cell(108).y + 8}C${cell(108).x + 62} ${cell(108).y} ${cell(108).x + 62} ${cell(60).y + 16} ${cell(60).x + 20} ${cell(60).y + 8}m6 -4l-6 4l5 6`)
+              ol.captions(aria-live="polite")
+                each step, i in hunt
+                  li(data-show=i)
+                    b!= withBytes(step[0])
+                    | !{' ' + withBytes(step[1])}
+              +stepButtons
+          ul.facts-list.cards
+            li
+              b= t('An empty entry ends the search', 'Een leeg vakje beëindigt de zoektocht', 'Une entrée vide met fin à la recherche')
+              p!= withBytes(t('After the match of 16 bytes from the first example, a longer one would need the pair ce 03. Its entry is empty, so the search ends without comparing anything.', 'Na de herhaling van 16 bytes uit het eerste voorbeeld heeft een langere het paar ce 03 nodig. Dat vakje is leeg, dus stopt de zoektocht zonder iets te vergelijken.', 'Après la répétition de 16 octets du premier exemple, une plus longue aurait besoin de la paire ce 03. Son entrée est vide\u00a0: la recherche s’arrête sans rien comparer.'))
+            li
+              b= t('Different pairs can collide', 'Verschillende paren kunnen botsen', 'Des paires différentes peuvent entrer en collision')
+              p!= withBytes(t('1f 27 also hashes to 162. The bytes are always compared afterwards, so a collision costs a few cycles and never produces a wrong packet.', '1f 27 heeft ook hash 162. De bytes worden achteraf altijd vergeleken, dus kost een botsing enkele cycli en geeft ze nooit een fout pakket.', '1f 27 donne aussi 162. Les octets sont toujours comparés ensuite\u00a0: une collision coûte quelques cycles et ne produit jamais un paquet faux.'))
+          h3= t('In Rust', 'In Rust', 'En Rust')
+          +code(fast)
+          p= t('For the whole packet, the 3,380 starting points become 52. The two arrays take 768 bytes of stack: 512 + 256 entries of one byte. A position above 255 no longer fits in such an entry, so only its lowest byte is stored. In longer packets the compressor checks whether an entry is still valid, and falls back to the scan of idea 3 if it is not.', 'Voor het hele pakket worden de 3.380 beginpunten er 52. De twee arrays nemen 768 bytes van de stack in: 512 + 256 vakjes van één byte. Een positie boven 255 past niet meer in zo’n vakje, dus wordt enkel de laagste byte bewaard. Bij langere pakketten controleert de compressor of een vakje nog klopt, en valt hij anders terug op de zoektocht van idee 3.', 'Pour tout le paquet, les 3\u00a0380 points de départ deviennent 52. Les deux tableaux prennent 768 octets de pile\u00a0: 512 + 256 entrées d’un octet. Une position supérieure à 255 ne tient plus dans une telle entrée\u00a0: seul son octet de poids faible est gardé. Dans les paquets plus longs, le compresseur vérifie si une entrée est encore valable, et revient sinon au parcours de l’idée 3.')
+          +score(versions[3][2], versions[4][2])
+          p.note= t('Small changes to the search had already brought it from 18,243 to 16,951.', 'Kleine wijzigingen aan de zoektocht hadden het al van 18.243 naar 16.951 gebracht.', 'De petits changements à la recherche l’avaient déjà fait passer de 18\u00a0243 à 16\u00a0951.')
+
+      section.ruled
+        .wrap
+          +heading('the-first-version-had-a-bug')
+          p= t('During the rewrite I found that the first version could write packets that decompress to the wrong data. A match of 18 bytes is enough:', 'Tijdens het herschrijven ontdekte ik dat de eerste versie pakketten kon maken die verkeerd uitgepakt worden. Een herhaling van 18 bytes volstaat:', 'En réécrivant le code, j’ai découvert que la première version pouvait produire des paquets qui se décompressent mal. Une répétition de 18 octets suffit\u00a0:')
+          +code(overflow)
+          p= t('The value 2 needs two bits, and the format has one. The extra bit lands on a bit that is already 1 in the opcode, so it disappears without an error, and the receiver copies 2 bytes instead of 18. The RFC allows several of these extension bytes in a row, and the new version writes as many as it needs.', 'De waarde 2 heeft twee bits nodig, en het formaat heeft er één. De extra bit valt op een bit van de opcode die al 1 is, dus verdwijnt hij zonder foutmelding, en kopieert de ontvanger 2 bytes in plaats van 18. De RFC laat meerdere van die extensiebytes na elkaar toe, en de nieuwe versie schrijft er zoveel als nodig.', 'La valeur 2 demande deux bits, et le format n’en a qu’un. Le bit en trop tombe sur un bit de l’opcode qui vaut déjà 1\u00a0: il disparaît sans erreur, et le destinataire copie 2 octets au lieu de 18. Le RFC permet plusieurs de ces octets d’extension à la suite, et la nouvelle version en écrit autant qu’il en faut.')
+          p= t('I now test the search against a brute-force version. For 6,000 random inputs, both have to return the same match. Another test compresses and decompresses 3,000 random packets and compares the result with the input.', 'Nu test ik de zoektocht tegen een brute-forceversie. Voor 6.000 willekeurige invoeren moeten beide dezelfde herhaling geven. Een andere test comprimeert 3.000 willekeurige pakketten, pakt ze weer uit, en vergelijkt het resultaat met de invoer.', 'Je teste désormais la recherche contre une version par force brute. Pour 6\u00a0000 entrées aléatoires, les deux doivent donner la même répétition. Un autre test compresse et décompresse 3\u00a0000 paquets aléatoires, et compare le résultat à l’entrée.')
+
+      section.ruled
+        .wrap
+          +heading('what-it-gained-and-what-it-costs')
+          p= t('The version in the paper, next to the one with the hash table:', 'De versie in de paper, naast die met de hashtabel:', 'La version de l’article, à côté de celle avec la table de hachage\u00a0:')
+          +gainList(gains)
+
+          h3= t('Version by version', 'Versie per versie', 'Version par version')
+          table.versions
+            thead
+              tr
+                th(scope="col")= t('Version', 'Versie', 'Version')
+                th(scope="col") #{t('One DIO', 'Eén DIO', 'Un DIO')} #[small= t('cycles', 'cycli', 'cycles')]
+                th(scope="col") #{t('This step', 'Deze stap', 'Cette étape')} #[small= t('cycles, against the row above', 'cycli, tegenover de rij erboven', 'cycles, par rapport à la ligne du dessus')]
+                th(scope="col") #{t('39 packets', '39 pakketten', '39 paquets')} #[small= t('against the paper', 'tegenover de paper', 'par rapport à l’article')]
+                th(scope="col") RAM #[small= bytes]
+                th(scope="col") Flash #[small= t('extra bytes', 'extra bytes', 'octets en plus')]
+            tbody
+              each version, v in all
+                tr(class=[v === 5 && 'chosen', v === 6 && 'trial'])
+                  th(scope="row")= version[0]
+                  td.cycles
+                    - const size = (version[2] / initialCycles * 100).toFixed(1);
+                    .bar(style='--size:' + size)
+                      i(aria-hidden="true")
+                      span= count(version[2])
+                  td(data-name=t('This step', 'Deze stap', 'Cette étape'))= v ? change(all[v - 1][2], version[2]) : ''
+                  td(data-name=t('39 packets', '39 pakketten', '39 paquets'))= factor(paperVersion[3], version[3])
+                  td(data-name="RAM")= count(version[5])
+                  td(data-name="Flash")= v ? '+' + count(version[4]) : 0
+          p= t('The last row is an experiment. A match of two bytes more than 9 bytes back needs a two-byte code and saves nothing, so the compressor can skip it unless the third byte matches too. That makes the 39 packets together 9% faster and the DIO 7% slower.', 'De laatste rij is een experiment. Een herhaling van twee bytes die meer dan 9 bytes terug ligt, vraagt een code van twee bytes en bespaart niets. De compressor kan ze dus overslaan, tenzij ook de derde byte klopt. Daarmee worden de 39 pakketten samen 9% sneller en de DIO 7% trager.', 'La dernière ligne est une expérience. Une répétition de deux octets située à plus de 9 octets en arrière demande un code de deux octets et n’économise rien. Le compresseur peut donc la sauter, sauf si le troisième octet correspond aussi. Les 39 paquets ensemble vont ainsi 9\u00a0% plus vite et le DIO 7\u00a0% moins vite.')
+
+          h3= t('Packet by packet', 'Pakket per pakket', 'Paquet par paquet')
+          p= t('The gain depends on the packet, from 4.4 times for a DIS of 8 bytes to 31 times for an LwM2M message. Longer packets that hardly compress gain the most: the first version searched the whole history at nearly every byte, and mostly for nothing. The hash table removes most of that work.', 'De winst hangt af van het pakket, van 4,4 keer voor een DIS van 8 bytes tot 31 keer voor een LwM2M-bericht. Langere pakketten die nauwelijks krimpen winnen het meest: de eerste versie doorzocht bij bijna elke byte de hele geschiedenis, en meestal voor niets. De hashtabel neemt het grootste deel van dat werk weg.', 'Le gain dépend du paquet, de 4,4 fois pour un DIS de 8 octets à 31 fois pour un message LwM2M. Les paquets plus longs qui se compriment à peine gagnent le plus\u00a0: la première version parcourait tout l’historique à presque chaque octet, et le plus souvent pour rien. La table de hachage supprime la plus grande partie de ce travail.')
+          +packetPlot(false)
+          +packetPlot(true)
+          p= t('The hash table has to be cleared and filled with the dictionary before the first byte. Short packets do not earn that back: one of 8 bytes went from 1,385 to 1,890 cycles.', 'De hashtabel moet leeggemaakt en met het woordenboek gevuld worden vóór de eerste byte. Korte pakketten verdienen dat niet terug: een van 8 bytes ging van 1.385 naar 1.890 cycli.', 'La table de hachage doit être vidée et remplie avec le dictionnaire avant le premier octet. Les paquets courts n’amortissent pas ce coût\u00a0: l’un d’eux, de 8 octets, est passé de 1\u00a0385 à 1\u00a0890 cycles.')
+          details.deeper
+            summary= t('How I measured this', 'Hoe ik dit mat', 'Comment j’ai mesuré cela')
+            div
+              p= t('The cycles were counted in an emulator of the Cortex-M4, with Rust at optimization level 3. They were not checked on real hardware yet. Times are for 64 MHz, the clock of the nRF52840. The emulator estimates some costs, such as branches, and assumes memory without delays. The 39 packets are the examples of RFC 7400, and packets that were constructed from the specifications of protocols such as CoAP, DTLS and DNS. Four more test packets are left out, because the first version damages them. The numbers of places were counted by replaying the search on the DIO.', 'De cycli zijn geteld in een emulator van de Cortex-M4, met Rust op optimalisatieniveau 3. Ze zijn nog niet nagekeken op echte hardware. Tijden gelden voor 64 MHz, de klok van de nRF52840. De emulator schat sommige kosten, zoals sprongen, en gaat uit van geheugen zonder vertraging. De 39 pakketten zijn de voorbeelden van RFC 7400, en pakketten die opgebouwd zijn uit de specificaties van protocollen zoals CoAP, DTLS en DNS. Vier andere testpakketten tellen niet mee, omdat de eerste versie ze beschadigt. De aantallen plaatsen zijn geteld door de zoektocht op de DIO na te spelen.', 'Les cycles ont été comptés dans un émulateur du Cortex-M4, avec Rust au niveau d’optimisation 3. Ils n’ont pas encore été vérifiés sur du vrai matériel. Les temps valent pour 64 MHz, l’horloge du nRF52840. L’émulateur estime certains coûts, comme les sauts, et suppose une mémoire sans délai. Les 39 paquets sont les exemples du RFC 7400, et des paquets construits d’après les spécifications de protocoles comme CoAP, DTLS et DNS. Quatre autres paquets de test ne comptent pas, car la première version les abîme. Les nombres d’endroits ont été comptés en rejouant la recherche sur le DIO.')
+
+      section.ruled
+        .wrap
+          +heading('beyond-ghc')
+          p= t('GHC is a small member of the LZ77 family, which also includes the compression in zip files. Those compressors use the same kind of hash table with linked lists, with far more memory to spend on it.', 'GHC is een klein lid van de LZ77-familie, waartoe ook de compressie in zipbestanden behoort. Die compressoren gebruiken hetzelfde soort hashtabel met gelinkte lijsten, met veel meer geheugen ter beschikking.', 'GHC est un petit membre de la famille LZ77, qui comprend aussi la compression des fichiers zip. Ces compresseurs utilisent le même genre de table de hachage avec des listes chaînées, avec bien plus de mémoire à y consacrer.')
+          .actions
+            a.button(href=home(page) + '6lowpan-ghc/')= t('How much energy this saves', 'Hoeveel energie dit bespaart', 'L’énergie que cela économise')
+
+      +references([[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], 7400])
+
+      +respond
+
+      +next([
+        ['6lowpan-ghc', t('What GHC does with a packet, step by step, and when it saves energy.', 'Wat GHC met een pakket doet, stap voor stap, en wanneer het energie bespaart.', 'Ce que GHC fait d’un paquet, étape par étape, et quand il économise de l’énergie.')],
+        ['rpl', t('The packet in this article is a DIO. This is why radios keep sending them.', 'Het pakket in dit artikel is een DIO. Dit is waarom radio’s die blijven versturen.', 'Le paquet de cet article est un DIO. Voici pourquoi les radios en envoient sans cesse.')],
+      ])
+
+    +scripts
+    script(src="/sections.js")
+    script(src="/squeeze.js")
+    script(src="/tips.js")
+    script(src="/steps.js")

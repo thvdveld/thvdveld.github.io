@@ -1,0 +1,306 @@
+//-
+  The page about RPL in smoltcp: /rpl/, /nl/rpl/ and /fr/rpl/.
+
+  The tree is calculated here with the rules of RFC 6552 (OF0) and the default values of RFC 6550.
+include ../templates/article.pug
+
+-
+  const path = lang => `${home(lang)}rpl/`;
+  const title = t(
+    'RPL in Rust: routes for small radios, in smoltcp',
+    'RPL in Rust: routes voor kleine radio’s, in smoltcp',
+    'RPL en Rust : des routes pour petites radios, dans smoltcp'
+  );
+  const description = t(
+    'How the routing protocol RPL (RFC 6550) builds a tree of small radios and finds routes through it, and what Thibaut Vandervelden built in smoltcp.',
+    'Hoe het routeringsprotocol RPL (RFC 6550) een boom van kleine radio’s bouwt en er routes in vindt, en wat Thibaut Vandervelden bouwde in smoltcp.',
+    'Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.'
+  );
+  const structuredData = article(path, title, description, ['RPL', 'RFC 6550', 'IPv6', 'smoltcp', 'Rust']);
+
+  // A network of radios that reach 195 units far, with one row per rank. The first one is the root.
+  const nodes = [[350, 48], [185, 148], [350, 148], [515, 148], [110, 248], [285, 248], [415, 248], [590, 248], [110, 348], [285, 348], [415, 348]].map((at, id) => ({ id, x: at[0], y: at[1], rank: Infinity, parent: null }));
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const links = nodes.reduce((all, a) => all.concat(nodes.filter(b => b.id > a.id && distance(a, b) <= 195).map(b => [a, b])), []);
+  const near = node => links.filter(link => link.includes(node)).map(link => link[0] === node ? link[1] : link[0]);
+  // The neighbour with the lowest rank, the nearest one if there are more
+  const best = (node, without) => near(node).filter(n => n !== without).sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank) || distance(node, a) - distance(node, b))[0];
+
+  // The rank of a node is 3 x 256 higher than that of its parent
+  nodes[0].rank = 256;
+  for (let i = 0; i < nodes.length; i++) {
+    for (const node of nodes.slice(1)) {
+      node.parent = best(node);
+      node.rank = node.parent.rank + 768;
+    }
+  }
+  const up = node => node.parent ? [node].concat(up(node.parent)) : [node];
+  const depth = node => up(node).length - 1;
+  const lights = list => list.map(n => `n${n.id} e${n.id}`).join(' ');
+  const rows = [t('root', 'wortel', 'racine'), t('1 hop', '1 sprong', '1 saut')].concat([2, 3].map(d => t(`${d} hops`, `${d} sprongen`, `${d} sauts`)));
+  const size = node => node.parent ? 21 : 28;
+  // In the first drawing there is a symbol in every radio, so they are larger
+  const large = node => size(node) + 6;
+  const devices = [
+    'M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z', // temperature
+    'M12 3.5c3 4 5.5 6.8 5.5 10a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6 5.5-10z', // humidity
+    'M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4', // light
+    'M7 20.5V4h10v16.5M4.5 20.5h15M13.8 12v1.5', // door
+  ];
+  const router = 'M4 13h16v7H4zM8 13V5M16 13V5M7.5 16.5h.01M11 16.5h6';
+  // A route as straight lines. Where other goes over the same branch, both move aside.
+  const line = (list, other, side) => list.slice(1).map((n, i) => {
+    const p = list[i], x = other.includes(n) && other.includes(p) ? side : 0;
+    return `M${p.x + x} ${p.y}L${n.x + x} ${n.y}`;
+  }).join('');
+
+  // In the last step this node fails, and the one below it finds another parent
+  const failed = nodes[5], orphan = nodes[9], rescue = best(orphan, failed);
+  const from = d => [0, 1, 2, 3, 4].slice(d).join(' ');
+
+  // Who sends in which step: [step, sender, turn]. A DIO is multicast, so everybody who hears the sender gets it.
+  // Radios speak one after the other, first the ones that have most to tell.
+  const children = node => nodes.filter(n => n.parent === node).length;
+  const senders = [1, 2, 3].reduce((all, step) => all.concat(
+    nodes.filter(n => depth(n) === step - 1).sort((a, b) => children(b) - children(a)).map((n, turn) => [step, n, turn])
+  ), []).concat([[4, rescue, 0]]);
+  const hears = (step, node) => near(node).filter(n => step < 4 || n !== failed);
+  // A radio learns its way when its parent speaks
+  const turn = node => `--turn:${senders.find(one => one[1] === node.parent)[2]}`;
+  const story = [
+    [t('Nobody knows the way yet', 'Niemand kent de weg al', 'Personne ne connaît encore le chemin'), t('Every circle is a sensor with a radio: for temperature, humidity, light or a door. A dotted line joins two that can hear each other. Only the root is connected to the internet.', 'Elke cirkel is een sensor met een radio: voor temperatuur, vochtigheid, licht of een deur. Een stippellijn verbindt er twee die elkaar horen. Alleen de wortel is verbonden met het internet.', 'Chaque cercle est un capteur avec une radio : pour la température, l’humidité, la lumière ou une porte. Un pointillé en relie deux qui s’entendent. Seule la racine est reliée à internet.')],
+    [t('The root announces itself', 'De wortel maakt zich bekend', 'La racine s’annonce'), t('It says once: “I am the root.” Everybody in range hears that same message. This is called multicast. Three radios now know: I am 1 hop away.', 'Ze zegt één keer: “ik ben de wortel.” Iedereen binnen bereik hoort datzelfde bericht. Dat heet multicast. Drie radio’s weten nu: ik ben 1 sprong ver.', 'Elle dit une seule fois : « je suis la racine ». Toutes les radios à portée entendent ce même message. C’est le multicast. Trois radios savent maintenant : je suis à 1 saut.')],
+    [t('They pass it on', 'Zij geven het door', 'Elles transmettent'), t('One by one, those three say: “I am 1 hop from the root.” Everybody around them hears it, even the root. For four radios it is news: they are 2 hops away.', 'Die drie zeggen om de beurt: “ik ben 1 sprong van de wortel.” Iedereen rond hen hoort dat, zelfs de wortel. Voor vier radio’s is het nieuws: zij zijn 2 sprongen ver.', 'Ces trois radios disent chacune à leur tour : « je suis à 1 saut de la racine ». Tout le monde autour l’entend, même la racine. Pour quatre radios, c’est nouveau : elles sont à 2 sauts.')],
+    [t('Everybody has a way', 'Iedereen heeft een weg', 'Tout le monde a un chemin'), t('The last three are 3 hops away. Every radio now knows which neighbour is its parent. Point at a radio, or tap it, to see its way to the root.', 'De laatste drie zijn 3 sprongen ver. Elke radio weet nu welke buur haar ouder is. Wijs een radio aan, of tik erop, om haar weg naar de wortel te zien.', 'Les trois dernières sont à 3 sauts. Chaque radio sait maintenant quelle voisine est son parent. Survolez ou touchez une radio pour voir son chemin vers la racine.')],
+    [t('What if a radio fails?', 'Wat als er een uitvalt?', 'Et si une radio tombe en panne ?'), t('The radio below it has lost its parent. It still hears another neighbour that is 2 hops from the root, and picks that one. Nobody else has to change.', 'De radio eronder is haar ouder kwijt. Ze hoort nog een andere buur die 2 sprongen van de wortel zit, en kiest die. Verder hoeft niemand iets te veranderen.', 'La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 2 sauts de la racine, et la choisit. Personne d’autre ne doit changer.')],
+  ];
+
+  // The routes, drawn from node 9 to node 10. steps.js draws them again for other nodes.
+  const start = nodes[9], end = nodes[10], common = up(start).find(node => up(end).includes(node));
+  const until = (list, last) => list.slice(0, list.indexOf(last) + 1);
+  const words = { one: t('1 hop', '1 sprong', '1 saut'), many: t('{n} hops', '{n} sprongen', '{n} sauts'), none: t('A cannot reach B', 'A kan B niet bereiken', 'A ne peut pas joindre B') };
+  const network = { nodes: nodes.map(n => ({ x: n.x, y: n.y, parent: n.parent ? n.parent.id : null })), words };
+  const routes = [
+    { mode: 'up', up: up(start), down: [], hops: words.none, name: t('1. Nobody remembers', '1. Niemand onthoudt iets', '1. Personne ne retient rien'), text: t('Every radio knows only its parent, so packets can only go up. Fine for sensors that report to the root, but A cannot send anything to a radio elsewhere in the tree.', 'Elke radio kent alleen haar ouder, dus pakketten kunnen alleen omhoog. Prima voor sensoren die aan de wortel rapporteren, maar A kan niets sturen naar een radio elders in de boom.', 'Chaque radio ne connaît que son parent : les paquets ne peuvent que monter. C’est parfait pour des capteurs qui envoient à la racine, mais A ne peut rien envoyer à une radio située ailleurs dans l’arbre.'), term: t('RPL calls this: no downward routes', 'RPL noemt dit: no downward routes', 'Dans RPL : no downward routes') },
+    { mode: 'root', up: up(start), down: up(end).reverse(), name: t('2. The root remembers', '2. De wortel onthoudt alles', '2. La racine retient tout'), text: t('Every radio tells the root who its parent is. A packet first goes all the way up. The root looks up the way down and writes it in the packet. The other radios need no memory for it, but the way is long.', 'Elke radio vertelt de wortel wie haar ouder is. Een pakket gaat eerst helemaal omhoog. De wortel zoekt de weg naar beneden op en schrijft die in het pakket. De andere radio’s hebben er geen geheugen voor nodig, maar de weg is lang.', 'Chaque radio dit à la racine qui est son parent. Un paquet monte d’abord jusqu’en haut. La racine cherche le chemin vers le bas et l’écrit dans le paquet. Les autres radios n’ont pas besoin de mémoire pour cela, mais le chemin est long.'), term: t('RPL calls this: non-storing mode', 'RPL noemt dit: non-storing mode', 'Dans RPL : non-storing mode') },
+    { mode: 'nodes', up: until(up(start), common), down: until(up(end), common).reverse(), name: t('3. Everybody remembers', '3. Iedereen onthoudt iets', '3. Tout le monde retient'), text: t('Every radio remembers which radios are below it. The packet goes up until it meets a radio that has B below it, and turns there. The way is shorter, but every radio needs memory.', 'Elke radio onthoudt welke radio’s onder haar zitten. Het pakket gaat omhoog tot bij een radio die B onder zich heeft, en keert daar om. De weg is korter, maar elke radio heeft geheugen nodig.', 'Chaque radio retient quelles radios se trouvent en dessous d’elle. Le paquet monte jusqu’à une radio qui a B en dessous d’elle, et y fait demi-tour. Le chemin est plus court, mais chaque radio a besoin de mémoire.'), term: t('RPL calls this: storing mode', 'RPL noemt dit: storing mode', 'Dans RPL : storing mode') },
+  ];
+
+  // The DIO from figure 9 of RFC 7400: [name, bytes, meaning]
+  const root = '20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 fa ce';
+  const dio = [
+    ['green', t('Kind of message', 'Soort bericht', 'Type de message'), '9b 01 7a 5f', t('An RPL message (9b) of type DIO (01), and a checksum.', 'Een RPL-bericht (9b) van het type DIO (01), en een checksum.', 'Un message RPL (9b) de type DIO (01), et une somme de contrôle.')],
+    ['green', t('Network and version', 'Netwerk en versie', 'Réseau et version'), '00 f0', t('Network 0, version 240 of the tree.', 'Netwerk 0, versie 240 van de boom.', 'Réseau 0, version 240 de l’arbre.')],
+    ['pink', t('Rank', 'Rang', 'Rang'), '01 00', t('256, so the root sent this message itself.', '256, dus de wortel stuurde dit bericht zelf.', '256 : c’est donc la racine qui a envoyé ce message.')],
+    ['green', t('Way of routing', 'Manier van routeren', 'Façon de router'), '88', t('Non-storing: the root remembers.', 'Non-storing: de wortel onthoudt alles.', 'Non-storing : la racine retient tout.')],
+    ['green', t('Counter', 'Teller', 'Compteur'), '00 00 00', t('Goes up when the nodes have to send their DAOs again. Two bytes are not used.', 'Gaat omhoog als de toestellen hun DAO opnieuw moeten sturen. Twee bytes zijn niet gebruikt.', 'Augmente quand les nœuds doivent renvoyer leurs DAO. Deux octets ne sont pas utilisés.')],
+    ['green', t('Name of the tree', 'Naam van de boom', 'Nom de l’arbre'), root, t('An IPv6 address of the root.', 'Een IPv6-adres van de wortel.', 'Une adresse IPv6 de la racine.')],
+    ['green', t('Settings', 'Instellingen', 'Réglages'), '04 0e 00 14 09 ff 00 00 01 00 00 00 00 00 00 00', t('The rules for all nodes, such as the shortest pause between messages (09: 512 ms) and the step in rank (01 00: 256).', 'De regels voor alle toestellen, zoals de kortste pauze tussen berichten (09: 512 ms) en de stap in rang (01 00: 256).', 'Les règles pour tous les nœuds, comme la pause la plus courte entre les messages (09 : 512 ms) et le pas du rang (01 00 : 256).')],
+    ['green', t('Address of the sender', 'Adres van de afzender', 'Adresse de l’expéditeur'), '08 1e 80 20 ff ff ff ff ff ff ff ff 00 00 00 00 ' + root, t('The full address of the node that sent the message, valid forever.', 'Het volledige adres van het toestel dat het bericht stuurde, voor altijd geldig.', 'L’adresse complète du nœud qui a envoyé le message, valable sans limite.')],
+    ['green', t('Route', 'Route', 'Route'), '03 0e 40 00 ff ff ff ff 20 02 0d b8 00 00 00 00', t('Addresses that start with 2002:db8 can be reached through here.', 'Adressen die met 2002:db8 beginnen, zijn langs hier te bereiken.', 'Les adresses qui commencent par 2002:db8 sont joignables par ici.')],
+  ];
+
+  const messages = [
+    ['DIO', t('“I am this far from the root.” The announcement that builds the tree, sent to everybody in range.', '“Ik ben zo ver van de wortel.” De aankondiging die de boom bouwt, voor iedereen binnen bereik.', '« Je suis à telle distance de la racine. » L’annonce qui construit l’arbre, envoyée à toutes les radios à portée.')],
+    ['DIS', t('“Is anybody there?” A new radio does not wait for a DIO, but asks for one: to everybody in range, or to one radio it knows.', '“Is daar iemand?” Een nieuwe radio wacht niet op een DIO, maar vraagt erom: aan iedereen binnen bereik, of aan één radio die ze kent.', '« Il y a quelqu’un ? » Une nouvelle radio n’attend pas un DIO, elle le demande : à toutes les radios à portée, ou à une seule qu’elle connaît.')],
+    ['DAO', t('“You can reach me through here.” Goes up, so that packets can find the way down.', '“Langs hier kun je mij bereiken.” Gaat omhoog, zodat pakketten de weg naar beneden vinden.', '« On peut me joindre par ici. » Il monte, pour que les paquets trouvent le chemin vers le bas.')],
+    ['DAO-ACK', t('“Noted.” The answer to a DAO.', '“Genoteerd.” Het antwoord op een DAO.', '« C’est noté. » La réponse à un DAO.')],
+  ];
+
+  // The intervals: [length in ms, where in the interval the message goes, in %]
+  const intervals = [[8, 70], [16, 86], [32, 61], [64, 78], [128, 66], [8, 80], [16, 58], [32, 90], [64, 72]];
+
+mixin tiers
+  each label, d in rows
+    rect.tier(data-show=from(Math.max(d, 1)) x="-100" y=100 * d + 14 width="740" height="68" rx="10")
+    text.rank(data-show=from(Math.max(d, 1)) x="-84" y=100 * d + 57)= label
+
+//- What a radio measures, in a box of 24 by 24. The root is a router.
+mixin device(node)
+  g.device(transform=`translate(${node.x - 16} ${node.y - 16}) scale(${32 / 24})`)&attributes(attributes)
+    path(d=node.parent ? devices[node.id % devices.length] : router)
+
+mixin branch(node, parent)
+  path.branch(pathLength="1" d=line([node, parent], [], 0))&attributes(attributes)
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['which-neighbour-is-closer', t('Which neighbour is closer?', 'Welke buur is dichterbij?', 'Quelle voisine est plus proche ?')],
+    ['and-the-way-back-down', t('And the way back down?', 'En de weg terug naar beneden?', 'Et pour redescendre ?')],
+    ['what-they-say-to-each-other', t('What they say to each other', 'Wat ze tegen elkaar zeggen', 'Ce qu’elles se disent')],
+    ['how-often-should-they-speak', t('How often should they speak?', 'Hoe vaak moeten ze iets zeggen?', 'À quelle fréquence parler ?')],
+    ['what-i-added-to-smoltcp', t('What I added to smoltcp', 'Wat ik aan smoltcp toevoegde', 'Ce que j’ai ajouté à smoltcp')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
+html(lang=page)
+  +head(title, description, path, 'article', structuredData)
+  body
+    +header(path, home(page))
+    main.article
+      section.hero.wrap
+        h1= t('RPL: finding the way between small radios', 'RPL: de weg vinden tussen kleine radio’s', 'RPL : trouver son chemin entre petites radios')
+        p.lead= t('A small radio reaches only the radios around it. To get further, a packet is passed on from one to the next. RPL, a routing protocol, decides who passes it to whom. I wrote an implementation in Rust, for the TCP/IP stack smoltcp.', 'Een kleine radio bereikt alleen de radio’s in de buurt. Om verder te raken, wordt een pakket van de ene aan de andere doorgegeven. RPL, een routeringsprotocol, bepaalt wie het aan wie geeft. Ik schreef er een implementatie van in Rust, voor de TCP/IP-stack smoltcp.', 'Une petite radio n’atteint que les radios autour d’elle. Pour aller plus loin, un paquet passe de l’une à l’autre. RPL, un protocole de routage, décide qui le passe à qui. J’en ai écrit une implémentation en Rust, pour la pile TCP/IP smoltcp.')
+        +contents
+      +whereAmI
+
+      section.wrap
+        +heading('which-neighbour-is-closer')
+        .player.growing(data-last="4")
+          div
+            p= t('Imagine sensors all over a building. One radio, the root, is connected to the internet, and the others want to send it their measurements. Most of them are too far away.', 'Stel je sensoren voor in een heel gebouw. Eén radio, de wortel, is verbonden met het internet, en de andere willen haar hun metingen sturen. De meeste zitten te ver.', 'Imaginez des capteurs dans tout un bâtiment. Une radio, la racine, est reliée à internet, et les autres veulent lui envoyer leurs mesures. La plupart sont trop loin.')
+            p= t('A radio does not need a map for that. It only has to know which neighbour is closer to the root: its parent. If everybody passes packets to their parent, they all arrive.', 'Daarvoor heeft een radio geen kaart nodig. Ze moet alleen weten welke buur dichter bij de wortel zit: haar ouder. Geeft iedereen pakketten aan zijn ouder, dan komen ze allemaal aan.', 'Pour cela, une radio n’a pas besoin de carte. Elle doit seulement savoir quelle voisine est plus proche de la racine : son parent. Si chacune passe ses paquets à son parent, tous arrivent.')
+            ol.captions(aria-live="polite")
+              each part, i in story
+                li(data-show=i)
+                  b= part[0]
+                  |  
+                  | #{part[1]}
+            +stepButtons
+          svg.network.explained(viewBox="-100 0 740 396" role="group" aria-label=t('A network of 10 sensors and a root that is connected to the internet, with the tree that RPL makes', 'Een netwerk van 10 sensoren en een wortel die met het internet verbonden is, met de boom die RPL maakt', 'Un réseau de 10 capteurs et d’une racine reliée à internet, avec l’arbre construit par RPL'))
+            +tiers
+            line.wire(x1=nodes[0].x y1=nodes[0].y x2="500" y2=nodes[0].y)
+            path.cloud(d="M520 76a21 21 0 0 1-3-41.500a33 33 0 0 1 61-10a26 26 0 0 1 34 25a13.500 13.500 0 0 1-6 26.500z")
+            text.internet(x="561" y="62" text-anchor="middle") internet
+            each link in links
+              line.reach(x1=link[0].x y1=link[0].y x2=link[1].x y2=link[1].y)
+            each node in nodes.slice(1)
+              +branch(node, node.parent).pink(style=turn(node) data-part=`e${node.id}` data-show=node === failed || node === orphan ? from(depth(node)).replace(' 4', '') : from(depth(node)))
+            +branch(orphan, rescue).pink.late(data-part="e9b" data-show="4")
+            clipPath#air: rect(x="-100" y="0" width="740" height="396" rx="10")
+            g.air(clip-path="url(#air)")
+              each one in senders
+                g.late(data-show=one[0] style=`--turn:${one[2]}`)
+                  circle.wave(cx=one[1].x cy=one[1].y r="195")
+                  //- One message, and a copy for everybody in range. They start under the sender and end under the receivers.
+                  each other in hears(one[0], one[1])
+                    g.message(style=`--x:${other.x - one[1].x}px;--y:${other.y - one[1].y}px`)
+                      rect(x=one[1].x - 15 y=one[1].y - 11 width="30" height="22" rx="3")
+                      path(d=`M${one[1].x - 12} ${one[1].y - 7}l12 9l12 -9`)
+            each node in nodes
+              if node.parent
+                g.node.plain
+                  circle(cx=node.x cy=node.y r=large(node))
+                  +device(node)(data-show=node === failed ? '0 1 2 3' : null)
+                  if node === failed
+                    path.cross.late(data-show="4" d=`M${node.x - 7} ${node.y - 7}l14 14m0 -14l-14 14`)
+              g.node(class=node.parent ? 'pink' : 'yellow' style=node.parent && turn(node) data-show=node === failed || node === orphan ? from(depth(node)).replace(' 4', '') : from(depth(node)))&attributes(explain(`n${node.id}`, node.parent ? t(`${rows[depth(node)]} from the root`, `${rows[depth(node)]} van de wortel`, `${rows[depth(node)]} jusqu’à la racine`) : t('The root', 'De wortel', 'La racine'), node.parent ? t(`Hears ${near(node).length} other radios. Its parent is the nearest of those that are closest to the root.`, `Hoort ${near(node).length} andere radio’s. Haar ouder is de dichtste van die het minst ver van de wortel zitten.`, `Entend ${near(node).length} autres radios. Son parent est la plus proche parmi celles qui sont le plus près de la racine.`) : t('Often the radio with a connection to the internet.', 'Vaak de radio met een verbinding met het internet.', 'Souvent la radio reliée à internet.'), true, lights(up(node))))
+                circle(cx=node.x cy=node.y r=large(node))
+                +device(node)
+            g.node.pink.late(data-show="4")&attributes(explain('n9b', t('A new parent', 'Een nieuwe ouder', 'Un nouveau parent'), t('Also 2 hops from the root, so this radio stays at 3 hops.', 'Ook 2 sprongen van de wortel, dus blijft deze radio op 3 sprongen.', 'Aussi à 2 sauts de la racine : cette radio reste donc à 3 sauts.'), true, 'n9b e9b ' + lights(up(rescue))))
+              circle(cx=orphan.x cy=orphan.y r=large(orphan))
+              +device(orphan)
+
+      section.ruled
+        .wrap
+          +heading('and-the-way-back-down')
+          p= t('Up is easy: always to the parent. But suppose A is a light switch and B is a lamp. A parent has many radios below it, so which one leads to B? Somebody has to remember that. There are three choices, and the network uses one of them.', 'Omhoog is makkelijk: altijd naar de ouder. Maar stel dat A een lichtschakelaar is en B een lamp. Onder een ouder zitten veel radio’s, dus welke leidt naar B? Iemand moet dat onthouden. Er zijn drie keuzes, en het netwerk gebruikt er één.', 'Monter est facile : toujours vers le parent. Mais supposons que A soit un interrupteur et B une lampe. Un parent a beaucoup de radios en dessous de lui : laquelle mène à B ? Quelqu’un doit le retenir. Il y a trois choix, et le réseau en utilise un.')
+          .choose(hidden)
+            span= t('Point at a radio, or tap it, to move', 'Wijs een radio aan, of tik erop, om dit te verplaatsen:', 'Pointez ou touchez une radio pour déplacer')
+            button.pink(type="button" value="a" aria-pressed="false") A
+            button.orange(type="button" value="b" aria-pressed="true") B
+          .routes(data-network=JSON.stringify(network) data-a=start.id data-b=end.id)
+            each route, r in routes
+              div(data-mode=route.mode)
+                h3= route.name
+                svg.network(viewBox="82 8 536 372" role="group" aria-label=route.name)
+                  each node in nodes.slice(1)
+                    +branch(node, node.parent).plain
+                  path.leg.pink(d=line(route.up, route.down, -5))
+                  path.leg.orange(d=line(route.down, route.up, 5))
+                  each node in nodes
+                    g(class=`node ${node === start ? 'pink' : node === end ? 'orange' : node.parent ? 'plain' : 'yellow'}` data-node=node.id tabindex=r ? null : 0 role=r ? null : 'button' aria-label=r ? null : t(`Radio ${node.id + 1}`, `Radio ${node.id + 1}`, `Radio ${node.id + 1}`))
+                      circle.target(cx=node.x cy=node.y r="44")
+                      circle(cx=node.x cy=node.y r="24")
+                      text(x=node.x y=node.y + 10)= node === start ? 'A' : node === end ? 'B' : ''
+                  circle.packet.off(r="11")
+                p.hops(aria-live=r ? null : 'polite')= route.hops || words.many.replace('{n}', route.up.length + route.down.length - 2)
+                p= route.text
+                p.term= route.term
+          ul.legend
+            li.pink #[i] #{t('up, to the parent', 'omhoog, naar de ouder', 'vers le haut, au parent')}
+            li.orange #[i] #{t('down, to B', 'naar beneden, naar B', 'vers le bas, à B')}
+            li.yellow #[i] #{t('root', 'wortel', 'racine')}
+
+      section.ruled
+        .wrap.split
+          div
+            +heading('what-they-say-to-each-other')
+            p= t('Everything above happens with four kinds of messages. These are their names in RPL.', 'Alles hierboven gebeurt met vier soorten berichten. Zo heten ze in RPL.', 'Tout ce qui précède se fait avec quatre types de messages. Voici leurs noms dans RPL.')
+            p.note
+              a(href=home(page) + '6lowpan-ghc/')= t('How we made these messages smaller', 'Hoe we deze berichten kleiner maakten', 'Comment nous avons réduit ces messages')
+          ul.steps
+            each message in messages
+              li
+                span.years= message[0]
+                span= message[1]
+        .wrap
+          details.deeper
+            summary= t('For the curious: a real DIO, byte by byte', 'Voor wie meer wil weten: een echte DIO, byte per byte', 'Pour les curieux : un vrai DIO, octet par octet')
+            div
+              p= t('These 92 bytes tell a radio everything it needs to join. The distance to the root is called the rank. It is a number, not a count of hops: the root has 256, and with the default settings every hop adds 768.', 'Deze 92 bytes vertellen een radio alles om mee te doen. De afstand tot de wortel heet de rang. Dat is een getal, geen aantal sprongen: de wortel heeft 256, en met de standaardinstellingen telt elke sprong er 768 bij.', 'Ces 92 octets disent à une radio tout ce qu’il faut pour rejoindre le réseau. La distance jusqu’à la racine s’appelle le rang. C’est un nombre, pas un nombre de sauts : la racine a 256, et avec les réglages par défaut chaque saut ajoute 768.')
+              .fields
+                each row in dio
+                  .field-row(class=row[0])
+                    b= row[1]
+                    .bytes
+                      each value in row[2].split(' ')
+                        i= value
+                    p= row[3]
+              p.note
+                | #{t('Based on a capture from a test between implementations, printed as figure 9 in', 'Gebaseerd op een opname van een test tussen implementaties, afgedrukt als figuur 9 in', 'D’après une capture faite lors d’un test entre implémentations, imprimée comme figure 9 dans le')}
+                |
+                a(href=rfc(7400)) RFC 7400
+                | , #{t('which shrinks it to 52 bytes.', 'die het verkleint tot 52 bytes.', 'qui le réduit à 52 octets.')}
+                |
+                a(href=home(page) + '6lowpan-ghc/')= t('How that works', 'Hoe dat werkt', 'Comment cela fonctionne')
+
+      section.ruled
+        .wrap
+          +heading('how-often-should-they-speak')
+          p= t('A radio has to repeat its DIO now and then, because radios come and go. Repeat it often, and the battery runs down. Repeat it rarely, and it takes long before the others notice a change.', 'Een radio moet haar DIO af en toe herhalen, want radio’s komen en gaan. Herhaalt ze hem vaak, dan loopt de batterij leeg. Herhaalt ze hem zelden, dan duurt het lang voor de andere een verandering merken.', 'Une radio doit répéter son DIO de temps en temps, car des radios arrivent et disparaissent. Si elle le répète souvent, la batterie se vide. Si elle le répète rarement, les autres mettent longtemps à remarquer un changement.')
+          p= t('So the pause doubles each time, as long as nothing happens. As soon as something changes, the pauses are short again. This is called Trickle.', 'Daarom wordt de pauze telkens dubbel zo lang, zolang er niets gebeurt. Zodra er iets verandert, zijn de pauzes weer kort. Dit heet Trickle.', 'La pause double donc chaque fois, tant que rien ne se passe. Dès que quelque chose change, les pauses redeviennent courtes. Cela s’appelle Trickle.')
+          .clock
+            ol.trickle.explained
+              each item, i in intervals
+                li.pink(class=i === 5 ? 'reset' : '' style=`--size:${item[0]}`)&attributes(explain('interval-' + i, t(`Interval of ${item[0]} ms`, `Periode van ${item[0]} ms`, `Intervalle de ${item[0]} ms`), t('First half: only listen. In the second half, at a random moment, the node sends its DIO, unless it has heard enough neighbours say the same.', 'Eerste helft: alleen luisteren. In de tweede helft, op een willekeurig moment, stuurt het toestel zijn DIO, tenzij het genoeg buren hetzelfde heeft horen zeggen.', 'Première moitié : seulement écouter. Dans la seconde, à un moment choisi au hasard, le nœud envoie son DIO, sauf s’il a entendu assez de voisins dire la même chose.'), true))
+                  i(style=`--at:${item[1]}`)
+                  if i === 5
+                    b= t('something changes', 'er verandert iets', 'quelque chose change')
+                  span.length
+                    = item[0]
+                    if item[0] >= 32
+                      span(class=item[0] === 32 ? 'wide' : '')  ms
+            p.time(aria-hidden="true")= t('time', 'tijd', 'temps')
+          ul.legend
+            li #[i.dot] #{t('the radio sends its DIO', 'de radio stuurt haar DIO', 'la radio envoie son DIO')}
+            li.pink.pale #[i] #{t('only listening', 'alleen luisteren', 'écoute seulement')}
+            li.pink #[i] #{t('may speak, at a random moment', 'mag spreken, op een willekeurig moment', 'peut parler, à un moment choisi au hasard')}
+          p.note= t('With the default values of RFC 6550, the first pause is 8 milliseconds and the longest 2.3 hours. On a quiet first day that makes about 30 messages. The moments of the dots are an example.', 'Met de standaardwaarden van RFC 6550 duurt de eerste pauze 8 milliseconden en de langste 2,3 uur. Op een rustige eerste dag zijn dat ongeveer 30 berichten. De momenten van de stippen zijn een voorbeeld.', 'Avec les valeurs par défaut du RFC 6550, la première pause dure 8 millisecondes et la plus longue 2,3 heures. Un premier jour calme, cela fait environ 30 messages. La position des points est un exemple.')
+
+      section.ruled
+        .wrap
+          +heading('what-i-added-to-smoltcp')
+          p= t('The building blocks of RPL are part of smoltcp. The part that connects them into a working network is not: it is in a draft pull request that is still open. It has all three ways of routing from the drawings above, and one more with multicast. Its tests run on simulated networks.', 'De bouwstenen van RPL zitten in smoltcp. Het deel dat er een werkend netwerk van maakt nog niet: dat staat in een ontwerp-pull request die nog open is. Daarin zitten de drie manieren van routeren uit de tekeningen hierboven, en één extra met multicast. De tests draaien op gesimuleerde netwerken.', 'Les éléments de base de RPL font partie de smoltcp. La partie qui en fait un réseau complet, pas encore : elle se trouve dans une pull request à l’état de brouillon, toujours ouverte. Elle contient les trois façons de router des dessins ci-dessus, et une de plus avec multicast. Ses tests tournent sur des réseaux simulés.')
+
+      section.ruled
+        .wrap
+          h2= t('Read more', 'Meer lezen', 'En savoir plus')
+          .actions
+            a.button(href=`${smoltcp}/pull/869`)= t('Open the pull request', 'Open de pull request', 'Ouvrir la pull request')
+            a(href=`${smoltcp}/tree/main/src/iface/rpl`)= t('Read the RPL code in smoltcp', 'Lees de RPL-code in smoltcp', 'Lire le code RPL de smoltcp')
+
+      +references([6550, 6552, 6206, 7400])
+
+      +respond
+
+      +next([
+        ['6lowpan', t('How IPv6 packets fit in the frames of these small radios.', 'Hoe IPv6-pakketten in de frames van deze kleine radio’s passen.', 'Comment les paquets IPv6 tiennent dans les trames de ces petites radios.')],
+        ['6lowpan-ghc', t('RPL messages take up a lot of a small frame. GHC makes them shorter.', 'RPL-berichten nemen veel plaats in een klein frame. GHC maakt ze korter.', 'Les messages RPL prennent beaucoup de place dans une petite trame. GHC les raccourcit.')],
+      ])
+
+    +scripts
+    script(src="/sections.js")
+    script(src="/tips.js")
+    script(src="/steps.js")
