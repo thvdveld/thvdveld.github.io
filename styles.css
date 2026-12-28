@@ -162,6 +162,7 @@ header nav {
     text-decoration-thickness: 3px; }
   .controls .theme {
     width: 44px;
+    margin-right: -11px;
     display: grid;
     place-items: center; }
   .controls svg {
@@ -680,7 +681,9 @@ summary {
   header nav {
     order: 3;
     width: 100%;
-    margin: 0; } }
+    margin: .5rem 0 0;
+    padding-top: .25rem;
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); } }
 
 @media (max-width: 760px) {
   summary {
@@ -729,23 +732,10 @@ summary {
     gap: .5rem .4rem; } }
 
 @media (max-width: 480px) {
-  header nav {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
-    gap: 0 1rem; }
-    header nav > a {
-      padding-block: .45rem;
-      background-position: 0 calc(100% - .3rem); }
   .skills .large {
     font-size: min(1.45rem, 5.6vw); }
   html:lang(fr) .skills .large {
     font-size: min(1.4rem, 5.3vw); } }
-
-@media (max-width: 360px) {
-  header nav {
-    gap: 0 .6rem;
-    font-size: .875rem; } }
 
 @media (max-width: 380px) {
   .skills .medium {

@@ -165,8 +165,10 @@ header nav
     text-decoration: underline
     text-decoration-thickness: 3px
 
+  // The icon ends at the margin, not the space around it
   .theme
     width: 44px
+    margin-right: -11px
     display: grid
     place-items: center
 
@@ -797,10 +799,13 @@ summary
     display: none
 
 @media (max-width: 900px)
+  // A row of its own below the name, with a line in between
   header nav
     order: 3
     width: 100%
-    margin: 0
+    margin: .5rem 0 0
+    padding-top: .25rem
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent)
 
 @media (max-width: 760px)
   summary
@@ -869,27 +874,11 @@ summary
       gap: .5rem .4rem
 
 @media (max-width: 480px)
-  // Two rows of three
-  header nav
-    display: grid
-    grid-template-columns: repeat(3, auto)
-    justify-content: space-between
-    gap: 0 1rem
-
-    > a
-      padding-block: .45rem
-      background-position: 0 calc(100% - .3rem)
-
   .skills .large
     font-size: #{"min(1.45rem, 5.6vw)"}
 
   html:lang(fr) .skills .large
     font-size: #{"min(1.4rem, 5.3vw)"}
-
-@media (max-width: 360px)
-  header nav
-    gap: 0 .6rem
-    font-size: .875rem
 
 @media (max-width: 380px)
   .skills .medium
