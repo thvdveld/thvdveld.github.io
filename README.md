@@ -23,7 +23,7 @@ Needs Node 22.23 or newer.
     npm run dev      # preview that follows your changes
     npm run build    # check, and make the site in dist/
 
-A push to the branch of the site publishes it, see `.github/workflows/deploy.yml`.
+A push to `main` publishes it, see `.github/workflows/deploy.yml`.
 
 ## Change a text
 

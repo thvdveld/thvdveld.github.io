@@ -1,9 +1,9 @@
-# Build the site and publish it on GitHub Pages, after every push to the branch of the site.
+# Build the site and publish it on GitHub Pages, after every push to main.
 # Needs Settings > Pages > Source: GitHub Actions.
 name: Deploy
 on:
   push:
-    branches: [neumorphism]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
