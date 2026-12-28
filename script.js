@@ -3,19 +3,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 
 // ---------------------------
-// Language: English is in the page, Dutch and French in data-nl and data-fr
+// Language: each one is its own page; remember the choice for the next visit
 // ---------------------------
-const texts = [...document.querySelectorAll('[data-nl]')].map(el => [el, el.textContent]);
-const labels = [...document.querySelectorAll('[data-nl-label]')].map(el => [el, el.getAttribute('aria-label')]);
-const languageButtons = document.querySelectorAll('[data-set-lang]');
-const cv = document.querySelector('.button');
-
-function setLanguage(lang) {
-  root.lang = lang;
-  for (const [el, english] of texts) el.textContent = el.getAttribute(`data-${lang}`) ?? english;
-  for (const [el, english] of labels) el.setAttribute('aria-label', el.getAttribute(`data-${lang}-label`) ?? english);
-  for (const button of languageButtons) button.setAttribute('aria-pressed', button.dataset.setLang === lang);
-  cv.href = `assets/cv-thibaut-vandervelden-${lang}.pdf`;
+for (const link of document.querySelectorAll('.languages a')) {
+  link.addEventListener('click', () => store('lang', link.hreflang));
 }
 
 // ---------------------------
@@ -42,19 +33,12 @@ function fade(change) {
   document.startViewTransition(change).ready.catch(() => {});
 }
 
-for (const button of languageButtons) {
-  button.addEventListener('click', () => {
-    fade(() => setLanguage(button.dataset.setLang));
-    store('lang', button.dataset.setLang);
-  });
-}
 themeButton.addEventListener('click', () => {
   const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   fade(() => setTheme(theme));
   store('theme', theme);
 });
 
-setLanguage(root.lang);
 setTheme(root.dataset.theme);
 
 // ---------------------------

@@ -138,7 +138,11 @@ nav {
 
 .controls {
   gap: .6rem; }
-  .controls button {
+  .controls a {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none; }
+  .controls a, .controls button {
     min-height: 44px;
     padding: 0 .45rem;
     border: 0;
@@ -147,9 +151,9 @@ nav {
     color: inherit;
     cursor: pointer;
     text-underline-offset: .3em; }
-    .controls button:hover {
+    .controls a:hover, .controls button:hover {
       text-decoration: underline; }
-  .controls .languages [aria-pressed=true] {
+  .controls .languages [aria-current] {
     text-decoration: underline;
     text-decoration-thickness: 3px; }
   .controls .theme {
@@ -162,7 +166,7 @@ nav {
 html[data-theme=light] .sun, html[data-theme=dark] .moon {
   display: none; }
 
-html:not([data-theme]) .controls, html:not([data-theme]) .timeline-head div {
+html:not([data-theme]) .theme, html:not([data-theme]) .timeline-head div {
   display: none; }
 
 .hero {
