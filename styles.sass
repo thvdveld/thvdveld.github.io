@@ -128,7 +128,7 @@ nav
     text-decoration: none
     background: linear-gradient(currentColor, currentColor) 0 calc(100% - .55rem) / 0 2px no-repeat
 
-    &:hover
+    &:hover, &[aria-current]
       background-size: 100% 2px
 
 // The submenu with the pages that explain something. It undoes the style of the list of work, which also opens and closes.
@@ -711,7 +711,7 @@ summary
     font-weight: 500
 
 // ---------------------------
-// Contact
+// Blog
 // ---------------------------
 // The articles. The whole card is the link.
 .posts
@@ -761,6 +761,47 @@ summary
     text-decoration: underline
     text-decoration-thickness: 3px
 
+// The blog starts right below the introduction
+.hero:has(+ #blog)
+  padding-bottom: 0
+
+#blog
+  padding-top: clamp(1rem, 3vw, 2.5rem)
+
+  h2
+    margin-bottom: 1.4rem
+
+.whole
+  white-space: nowrap
+
+// The newest article, over the full width
+.newest
+  @media (min-width: 761px)
+    grid-column: 1 / -1
+    display: grid
+    grid-template-columns: 1.35fr 1fr
+    grid-template-rows: 1fr auto auto 1fr
+    column-gap: clamp(1.5rem, 4vw, 3.5rem)
+
+    svg
+      grid-row: 1 / -1
+      margin: 0
+      padding: 2.4rem
+
+    h3
+      grid-row: 2
+      font-size: clamp(2rem, 3.4vw, 2.9rem)
+      line-height: 1.05
+      letter-spacing: -.02em
+      margin-bottom: .8rem
+
+    p
+      grid-row: 3
+      font-size: 1.3rem
+
+// ---------------------------
+// Contact
+// ---------------------------
 #contact
   background: var(--contact)
   color: #fff

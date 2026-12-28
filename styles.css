@@ -129,7 +129,7 @@ nav {
     padding: .7rem 0;
     text-decoration: none;
     background: linear-gradient(currentColor, currentColor) 0 calc(100% - .55rem)/0 2px no-repeat; }
-    nav a:hover {
+    nav a:hover, nav a[aria-current] {
       background-size: 100% 2px; }
 
 nav .menu {
@@ -648,6 +648,38 @@ summary {
   .posts li:hover a {
     text-decoration: underline;
     text-decoration-thickness: 3px; }
+
+.hero:has(+ #blog) {
+  padding-bottom: 0; }
+
+#blog {
+  padding-top: clamp(1rem, 3vw, 2.5rem); }
+  #blog h2 {
+    margin-bottom: 1.4rem; }
+
+.whole {
+  white-space: nowrap; }
+
+@media (min-width: 761px) {
+  .newest {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: clamp(1.5rem, 4vw, 3.5rem); }
+    .newest svg {
+      grid-row: 1 / -1;
+      margin: 0;
+      padding: 2.4rem; }
+    .newest h3 {
+      grid-row: 2;
+      font-size: clamp(2rem, 3.4vw, 2.9rem);
+      line-height: 1.05;
+      letter-spacing: -.02em;
+      margin-bottom: .8rem; }
+    .newest p {
+      grid-row: 3;
+      font-size: 1.3rem; } }
 
 #contact {
   background: var(--contact);
