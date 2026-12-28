@@ -1,0 +1,24 @@
+---
+// Under the introduction of an article: when it was written, and the reading time, which sections.js fills in.
+// checked: for an article that follows a draft, { version, date } of the last time it was compared with that draft.
+import { langOf } from '../lib/site';
+import { getTopicOf } from '../lib/topics';
+import texts from '../text';
+
+interface Props {
+  path: (lang: string) => string;
+  checked?: { version: number; date: string };
+}
+
+const { path, checked } = Astro.props;
+const lang = langOf(Astro);
+const t = texts[lang];
+const published = getTopicOf(lang)(path)[4];
+const written = date => new Date(date).toLocaleDateString(t.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC' });
+---
+
+<div class="dates">
+  <p>{t.published} <time datetime={published}>{written(published)}</time></p>
+  {checked ? <p>{t.checkedAgainst({ version: checked.version })} <time datetime={checked.date}>{written(checked.date)}</time></p> : null}
+  <p class="minutes" data-words={t.nMinutesToRead}></p>
+</div>

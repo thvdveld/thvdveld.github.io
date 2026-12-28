@@ -6,6 +6,7 @@
 // RuleIDs of 8 bits, one SCHC instance (so no control header), one hop, the sender as Dev and the receiver as App.
 // Check the draft again when it becomes an RFC: the dispatch value 0x44 is not confirmed yet.
 import Page from '../../layouts/Page.astro';
+import Dates from '../../components/Dates.astro';
 import Contents from '../../components/Contents.astro';
 import ReadNext from '../../components/ReadNext.astro';
 import References from '../../components/References.astro';
@@ -54,6 +55,7 @@ const titleOf = id => sections.find(section => section[0] === id)[1];
     <div class="hero wrap">
       <h1 set:html={t.SCHCReplace48BytesOf} />
       <p class="lead" set:html={t.n6LoWPANTurns48BytesOf} />
+      <Dates path={path} checked={{ version: 15, date: '2026-12-28' }} />
       <Contents sections={sections} />
     </div>
     <WhereAmI sections={sections} />

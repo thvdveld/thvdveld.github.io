@@ -1,0 +1,28 @@
+---
+// The page for an address that does not exist. GitHub Pages shows this one for every language, so it speaks all three.
+import Page from '../layouts/Page.astro';
+import { home, languages } from '../lib/site';
+import { getTopics } from '../lib/topics';
+import texts from '../text';
+---
+
+<Page title={languages.map(lang => texts[lang].notFound).join(' · ')} description={texts.en.notFoundText} path={home} type="website" missing>
+  <main>
+    <div class="hero wrap">
+      <h1>404</h1>
+      <p class="lead">{languages.map(lang => <span lang={lang}>{texts[lang].notFound}. </span>)}</p>
+    </div>
+    <section class="wrap missing">
+      {languages.map(lang => (
+        <div lang={lang}>
+          <h2>{texts[lang].notFound}</h2>
+          <p>{texts[lang].notFoundText}</p>
+          <ul>
+            {getTopics(lang).map(topic => <li><a href={`${home(lang)}${topic[0]}/`}>{topic[1]}</a></li>)}
+          </ul>
+          <p><a class="home" href={home(lang)}>{texts[lang].toTheHomePage}</a></p>
+        </div>
+      ))}
+    </section>
+  </main>
+</Page>

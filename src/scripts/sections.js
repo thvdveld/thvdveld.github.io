@@ -12,7 +12,7 @@
 
   // Reading time at 200 words per minute. Bytes and code are for looking at, so they do not count.
   const text = article.cloneNode(true);
-  for (const part of text.querySelectorAll('.bytes, .code, pre, svg, .hero nav, .where, .next, .lab')) part.remove();
+  for (const part of text.querySelectorAll('.bytes, .code, pre, svg, .hero nav, .dates, .where, .next, .lab')) part.remove();
   for (const part of text.querySelectorAll('#references')) part.closest('section').remove();
   const words = (text.textContent.match(/[\p{L}\d’-]*\p{L}{2}[\p{L}\d’-]*|\b[\p{L}]\b/gu) || []).length;
   const minutes = Math.max(1, Math.round(words / 200));

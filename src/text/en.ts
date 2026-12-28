@@ -77,6 +77,11 @@ const en = {
   bytes: 'bytes',
   locale: 'en_GB',
   feedDescription: 'How network protocols for small radios work, and how I write them in Rust.',
+  published: 'Published on',
+  checkedAgainst: ({ version }) => `Checked against version ${version} of the draft on`,
+  notFound: 'Page not found',
+  notFoundText: 'This address does not exist, or not any more. These are my articles:',
+  toTheHomePage: 'To the home page',
 };
 
 export type Texts = typeof en;

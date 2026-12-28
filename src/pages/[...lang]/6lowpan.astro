@@ -4,6 +4,7 @@
 // The byte counts are measured: smoltcp (commit 9061cfc) sent a UDP message from port 40000 to 40001,
 // between two neighbours with 8-byte radio addresses. The uncompressed frame is calculated from RFC 4944.
 import Page from '../../layouts/Page.astro';
+import Dates from '../../components/Dates.astro';
 import Contents from '../../components/Contents.astro';
 import FragmentDrawing from '../../content/6lowpan/FragmentDrawing.astro';
 import FrameDrawing from '../../content/6lowpan/FrameDrawing.astro';
@@ -48,6 +49,7 @@ const titleOf = id => sections.find(section => section[0] === id)[1];
     <div class="hero wrap">
       <h1>{t.n6LoWPANIPv6InTinyRadio}</h1>
       <p class="lead">{t.IEEE802154Radios}</p>
+      <Dates path={path} />
       <Contents sections={sections} />
     </div>
     <WhereAmI sections={sections} />

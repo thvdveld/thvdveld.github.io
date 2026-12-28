@@ -4,6 +4,7 @@
 // The tree is calculated here with the rules of RFC 6552 (OF0) and the default values of RFC 6550.
 import Page from '../../layouts/Page.astro';
 import Branch from '../../content/rpl/Branch.astro';
+import Dates from '../../components/Dates.astro';
 import Contents from '../../components/Contents.astro';
 import Device from '../../content/rpl/Device.astro';
 import ReadNext from '../../components/ReadNext.astro';
@@ -49,6 +50,7 @@ const titleOf = id => sections.find(section => section[0] === id)[1];
     <section class="hero wrap">
       <h1>{t.RPLFindingTheWayBetween}</h1>
       <p class="lead">{t.aSmallRadioReachesOnly}</p>
+      <Dates path={path} />
       <Contents sections={sections} />
     </section>
     <WhereAmI sections={sections} />

@@ -8,6 +8,7 @@
 import Page from '../../layouts/Page.astro';
 import ByteRow from '../../content/faster-ghc/ByteRow.astro';
 import SourceCode from '../../content/faster-ghc/SourceCode.astro';
+import Dates from '../../components/Dates.astro';
 import Contents from '../../components/Contents.astro';
 import GainList from '../../components/GainList.astro';
 import ReadNext from '../../components/ReadNext.astro';
@@ -64,6 +65,7 @@ const titleOf = id => sections.find(section => section[0] === id)[1];
     <section class="hero wrap">
       <h1>{t.optimizingA6LoWPANGHCCompressor2}</h1>
       <p class="lead">{t.GHCShortensPacketsByPointing}</p>
+      <Dates path={path} />
       <Contents sections={sections} />
     </section>
     <WhereAmI sections={sections} />

@@ -78,6 +78,11 @@ const fr: Texts = {
   bytes: 'octets',
   locale: 'fr_BE',
   feedDescription: 'Comment fonctionnent les protocoles réseau pour petites radios, et comment je les écris en Rust.',
+  published: 'Publié le',
+  checkedAgainst: ({ version }) => `Comparé à la version ${version} du draft le`,
+  notFound: 'Page introuvable',
+  notFoundText: 'Cette adresse n’existe pas, ou plus. Voici mes articles :',
+  toTheHomePage: 'Vers la page d’accueil',
 };
 
 export default fr;

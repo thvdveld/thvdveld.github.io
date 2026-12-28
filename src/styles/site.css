@@ -1206,11 +1206,44 @@ main > .hero.wrap {
   scroll-margin-top: 5.5rem;
 }
 
-.article .minutes {
-  min-height: 1.5em;
-  margin: 1.4rem 0 0;
+/* When the article was written, and how long it takes to read */
+.dates {
+  margin-top: 1.4rem;
   font-size: 1.0625rem;
-  font-weight: 700;
+
+  p {
+    margin: 0;
+  }
+
+  .minutes {
+    min-height: 1.5em;
+    font-weight: 700;
+  }
+}
+
+/* The page for an address that does not exist: a column per language */
+.missing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 3rem clamp(1.5rem, 4vw, 3.5rem);
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+
+  h2 {
+    margin-bottom: 1rem;
+    font-size: 1.8rem;
+  }
+
+  li {
+    margin-top: .6rem;
+  }
+
+  ul {
+    margin-bottom: 1.6rem;
+  }
+
+  .home {
+    font-weight: 700;
+  }
 }
 
 /* The list of sections in the introduction, beside the title */

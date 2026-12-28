@@ -4,6 +4,7 @@
 // The example is figure 10 of RFC 7400. The results are from the paper, doi.org/10.3390/s24010073.
 import Page from '../../layouts/Page.astro';
 import BitGroups from '../../content/6lowpan-ghc/BitGroups.astro';
+import Dates from '../../components/Dates.astro';
 import Contents from '../../components/Contents.astro';
 import EnergyChart from '../../components/EnergyChart.astro';
 import GainList from '../../components/GainList.astro';
@@ -57,6 +58,7 @@ const titleOf = id => sections.find(section => section[0] === id)[1];
     <section class="hero wrap">
       <h1>{t.n6LoWPANGHCShorterPacketsOf}</h1>
       <p class="lead">{t.smallRadiosShouldSendAs}</p>
+      <Dates path={path} />
       <Contents sections={sections} />
     </section>
     <WhereAmI sections={sections} />

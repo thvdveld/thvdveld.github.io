@@ -78,6 +78,11 @@ const nl: Texts = {
   bytes: 'bytes',
   locale: 'nl_BE',
   feedDescription: 'Hoe netwerkprotocollen voor kleine radio’s werken, en hoe ik ze in Rust schrijf.',
+  published: 'Gepubliceerd op',
+  checkedAgainst: ({ version }) => `Vergeleken met versie ${version} van de draft op`,
+  notFound: 'Pagina niet gevonden',
+  notFoundText: 'Dit adres bestaat niet, of niet meer. Dit zijn mijn artikels:',
+  toTheHomePage: 'Naar de startpagina',
 };
 
 export default nl;
