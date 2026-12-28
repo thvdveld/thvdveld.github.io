@@ -85,15 +85,6 @@ include ../article.pug
   // 1000 bytes of data in 11 frames, as smoltcp sent them: data, then 6LoWPAN bytes (fragment and IPv6 header), then UDP
   const pieces = [[88, 6, 7]].concat(Array(9).fill([96, 5, 0]), [[48, 5, 0]]);
 
-  const work = [
-    ['2021-10', 469, t('Support for IEEE 802.15.4 and 6LoWPAN, with header compression', 'Ondersteuning voor IEEE 802.15.4 en 6LoWPAN, met headercompressie', 'Prise en charge d’IEEE 802.15.4 et de 6LoWPAN, avec compression des en-têtes')],
-    ['2021-11', 566, t('Fuzz tests for the compressed headers', 'Fuzztests voor de gecomprimeerde headers', 'Tests de fuzzing pour les en-têtes compressés')],
-    ['2022-06', 580, t('Fragmentation and reassembly', 'Fragmentatie en reassemblage', 'Fragmentation et réassemblage')],
-    ['2022-07', 636, t('A wider fuzz test, and fixes for the bugs it found', 'Een bredere fuzztest, en oplossingen voor de fouten die hij vond', 'Un fuzzing plus large, et la correction des bugs trouvés')],
-    ['2022-10', 687, t('Address contexts, so that more addresses can be shortened', 'Adrescontexten, om meer adressen te kunnen inkorten', 'Contextes d’adresses, pour raccourcir davantage d’adresses')],
-    ['2023-08', 829, t('Compression of IPv6 extension headers', 'Compressie van IPv6-extensieheaders', 'Compression des en-têtes d’extension IPv6')],
-  ];
-
 mixin frameDrawing(down)
   -
     const scale = down ? 4.7 : 1200 / 127, start = down ? 30 : 0;
@@ -275,17 +266,6 @@ html(lang=page)
             li.radio #[i] #{t('radio header and checksum', 'radioheader en checksum', 'en-tête radio et somme de contrôle')}
             li.pink #[i] #{t('6LoWPAN: fragment number and compressed IPv6 header', '6LoWPAN: fragmentnummer en gecomprimeerde IPv6-header', '6LoWPAN : numéro de fragment et en-tête IPv6 compressé')}
             li.blue #[i] #{t('compressed UDP header', 'gecomprimeerde UDP-header', 'en-tête UDP compressé')}
-
-      section.ruled
-        .wrap.split
-          div
-            h2= t('What I added to smoltcp', 'Wat ik aan smoltcp toevoegde', 'Ce que j’ai ajouté à smoltcp')
-            p= t('Each step is a pull request that you can read on GitHub, with the discussion.', 'Elke stap is een pull request die je op GitHub kunt nalezen, met de discussie erbij.', 'Chaque étape est une pull request que vous pouvez lire sur GitHub, avec la discussion.')
-          ol.steps
-            each step in work
-              li
-                time.years(datetime=step[0])= month(step[0])
-                a(href=`https://github.com/smoltcp-rs/smoltcp/pull/${step[1]}`)= step[2]
 
       section.ruled
         .wrap
