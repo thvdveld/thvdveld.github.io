@@ -379,6 +379,8 @@ summary {
     letter-spacing: -.02em; }
   .rail p {
     margin-top: .25rem; }
+  .rail .summary {
+    margin-top: .6rem; }
   .rail .journal {
     margin-top: .7rem;
     font-weight: 600; }

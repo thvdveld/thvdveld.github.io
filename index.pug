@@ -9,19 +9,19 @@
   // Oldest first. The last paper is shown larger.
   const publications = [
     { year: 2020, papers: [
-      { title: 'Lightweight PUF based authentication scheme for fog architecture', doi: '10.1007/s11276-020-02491-0', journal: 'Wireless Networks', authors: 'R. De Smet, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'Lightweight PUF based authentication scheme for fog architecture', doi: '10.1007/s11276-020-02491-0', summary: ["Devices prove who they are with tiny physical differences in their chips, even next to hardware in public places.", "Toestellen bewijzen wie ze zijn met minuscule fysieke verschillen in hun chips, ook als de hardware op een openbare plek staat.", "Les appareils prouvent leur identité grâce aux infimes différences physiques de leurs puces, même avec du matériel placé dans un lieu public."], journal: 'Wireless Networks', authors: 'R. De Smet, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
     ] },
     { year: 2021, papers: [] },
     { year: 2022, papers: [
-      { title: 'Symmetric-key-based authentication among the nodes in a WSAN', doi: '10.3390/s22041403', journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
-      { title: 'Circuitree: A Datalog Reasoner in Zero-Knowledge', doi: '10.1109/access.2022.3153366', journal: 'IEEE Access', authors: 'T. Godden, R. De Smet, C. Debruyne, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
-      { title: 'SHA3 and Keccak variants computation speeds on constrained devices', doi: '10.1016/j.future.2021.09.042', journal: 'Future Generation Computer Systems', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'Symmetric-key-based authentication among the nodes in a WSAN', doi: '10.3390/s22041403', summary: ["Sensors and actuators check each other’s messages with light cryptography. One hacked node does not break the whole network.", "Sensoren en actuatoren controleren elkaars berichten met lichte cryptografie. Eén gehackt toestel legt niet het hele netwerk bloot.", "Capteurs et actionneurs vérifient leurs messages avec une cryptographie légère. Un seul nœud piraté ne compromet pas tout le réseau."], journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'Circuitree: A Datalog Reasoner in Zero-Knowledge', doi: '10.1109/access.2022.3153366', summary: ["Prove that a conclusion follows from private data, without showing that data.", "Bewijs dat een conclusie volgt uit privégegevens, zonder die gegevens te tonen.", "Prouver qu’une conclusion découle de données privées, sans montrer ces données."], journal: 'IEEE Access', authors: 'T. Godden, R. De Smet, C. Debruyne, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'SHA3 and Keccak variants computation speeds on constrained devices', doi: '10.1016/j.future.2021.09.042', summary: ["How fast is SHA-3 on small devices? Measurements, and a model that predicts the speed.", "Hoe snel is SHA-3 op kleine toestellen? Metingen, en een model dat de snelheid voorspelt.", "Quelle est la vitesse de SHA-3 sur de petits appareils ? Des mesures, et un modèle qui la prédit."], journal: 'Future Generation Computer Systems', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
     ] },
     { year: 2023, papers: [
-      { title: 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', doi: '10.3390/s24010073', journal: 'Sensors', authors: 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken & K. Steenhaut', colour: 'pink' },
+      { title: 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', doi: '10.3390/s24010073', summary: ["Compressing control packets saves 11 to 29% energy on a slow radio, but costs energy on a fast one.", "Controlepakketten comprimeren bespaart 11 tot 29% energie op een trage radio, maar kost energie op een snelle.", "Compresser les paquets de contrôle économise 11 à 29 % d’énergie sur une radio lente, mais en coûte sur une radio rapide."], journal: 'Sensors', authors: 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken & K. Steenhaut', colour: 'pink' },
     ] },
     { year: 2024, papers: [
-      { title: 'Overview of embedded Rust Operating Systems and Frameworks', doi: '10.3390/s24175818', journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, D. Deac, K. Steenhaut & A. Braeken', colour: 'orange', lead: true },
+      { title: 'Overview of embedded Rust Operating Systems and Frameworks', doi: '10.3390/s24175818', summary: ["Which operating systems for small devices are written in Rust? What they offer, how fast they are and how much memory they use.", "Welke besturingssystemen voor kleine toestellen zijn in Rust geschreven? Wat ze bieden, hoe snel ze zijn en hoeveel geheugen ze gebruiken.", "Quels systèmes d’exploitation pour petits appareils sont écrits en Rust ? Ce qu’ils offrent, leur vitesse et la mémoire qu’ils utilisent."], journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, D. Deac, K. Steenhaut & A. Braeken', colour: 'orange', lead: true },
     ] },
   ];
   const authors = names => names.replace('&', '&amp;')
@@ -232,6 +232,7 @@ html(lang="en")
                     each paper in entry.papers
                       li(class=[paper.colour, paper.lead && 'lead-paper'])
                         h4: a(href=`https://doi.org/${paper.doi}` lang="en")= paper.title
+                        p.summary&attributes(tr(paper.summary[1], paper.summary[2]))= paper.summary[0]
                         p.journal= paper.journal
                         p!= authors(paper.authors)
               else
