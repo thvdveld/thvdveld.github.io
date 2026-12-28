@@ -78,16 +78,15 @@ include ../article.pug
     ['DAO', t('You can reach me here', 'Hier ben ik te bereiken', 'On peut me joindre ici'), 1.44, [7, -23], [-29, -30]],
     ['DAO-ACK', t('Noted', 'Genoteerd', 'C’est noté'), 1.27, [2, -10], [-20, -21]],
   ];
-  // All versions of the compressor next to each other: [name, unit, value of a version, highest value]
-  const all = [[t('Version in the paper', 'Versie in de paper', 'Version de l’article'), t('Compares every byte with everything before it.', 'Vergelijkt elke byte met alles ervoor.', 'Compare chaque octet à tout ce qui précède.'), initialCycles, 0, 128]].concat(versions);
-  const total = bar => bar[0] + bar[1];
-  const measures = [
-    ['cycles', t('Work', 'Werk', 'Travail'), t('cycles for one DIO', 'cycli voor één DIO', 'cycles pour un DIO'), v => v[2], initialCycles],
-    ['joules', t('Energy, fast radio', 'Energie, snelle radio', 'Énergie, radio rapide'), t('100 is without GHC', '100 is zonder GHC', '100 : sans GHC'), v => total(onFast(v[2])), 126],
-    ['flash', t('More flash', 'Meer flash', 'Flash en plus'), t('bytes, for the code', 'bytes, voor de code', 'octets, pour le code'), v => v[3], 4292],
-    ['ram', t('RAM', 'RAM', 'RAM'), t('bytes, while compressing', 'bytes, tijdens het comprimeren', 'octets, pendant la compression'), v => v[4], 1016],
-  ];
   const count = n => String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g, `$1${t(',', '.', '\u00a0')}`);
+  // The version in the paper next to the fastest one: [what, before, after, difference]
+  const last = versions[versions.length - 1];
+  const unit = t('B', 'B', 'o'), times = (initialCycles / fastest).toFixed(1).replace('.', t('.', ',', ','));
+  const gains = [
+    [t('Cycles for one DIO', 'Cycli voor één DIO', 'Cycles pour un DIO'), count(initialCycles), count(fastest), t(`${times}× fewer`, `${times}× minder`, `${times}× moins`)],
+    ['RAM', `128 ${unit}`, `${count(last[4])} ${unit}`, `+${last[4] - 128} ${t('bytes', 'bytes', 'octets')}`],
+    ['Flash', t('paper version', 'paperversie', 'version de l’article'), `+${(last[3] / 1000).toFixed(1).replace('.', t('.', ',', ','))} ${t('kB', 'kB', 'ko')}`, `+${count(last[3])} ${t('bytes', 'bytes', 'octets')}`],
+  ];
   // ---- The battery: average power of a node that sends the RPL messages of the simulation, and wakes up for TSCH ----
   // Messages per node per hour, and the energy of one in uJ: [messages, without GHC, change in the paper, change with the
   // fastest version]. The simulation had 7 DIS, 100 DIO, 60 DAO and 60 DAO-ACK in an hour, for 10 nodes.
@@ -274,24 +273,10 @@ html(lang=page)
               dd= t('On a fast radio, GHC saves 4 to 23% energy.', 'Op een snelle radio bespaart GHC 4 tot 23% energie.', 'Avec une radio rapide, GHC économise 4 à 23 % d’énergie.')
           p= t('The paper already expected that a better implementation could help. The range covers the four control packets of RPL. On a slow radio, GHC already saved 11 to 29% in the paper.', 'De paper verwachtte al dat een betere implementatie kon helpen. Het bereik geldt voor de vier controlepakketten van RPL. Op een trage radio bespaarde GHC in de paper al 11 tot 29%.', 'L’article prévoyait déjà qu’une meilleure implémentation pouvait aider. La fourchette couvre les quatre paquets de contrôle de RPL. Avec une radio lente, GHC économisait déjà 11 à 29 % dans l’article.')
           +energyChart
-          h3= t('What the faster versions cost', 'Wat de snellere versies kosten', 'Ce que coûtent les versions plus rapides')
-          p= t('Since the paper I rewrote the search for repeats in five steps. The packet stays just as small, but the code grows.', 'Sinds de paper herschreef ik in vijf stappen hoe herhalingen gezocht worden. Het pakket blijft even klein, maar de code groeit.', 'Depuis l’article, j’ai réécrit la recherche de répétitions en cinq étapes. Le paquet reste aussi petit, mais le code grandit.')
-          table.compare
-            thead
-              tr
-                th(scope="col")= t('Version', 'Versie', 'Version')
-                each measure in measures
-                  th(scope="col") #{measure[1]} #[small= measure[2]]
-            tbody
-              each version, v in all
-                tr(class=v ? '' : 'first')
-                  th(scope="row") #{version[0]} #[small= version[1]]
-                  each measure in measures
-                    - const value = measure[3](version);
-                    td(class=measure[0] data-name=measure[1])
-                      span= (measure[0] === 'flash' && value ? '+' : '') + count(value)
-                      .meter: i(style=`--size:${(value / measure[4] * 100).toFixed(1)}`)
-          p= t('The fastest version does 9 times less work, for 4 kB more flash and 1 kB of RAM. The energy is an estimate, not a measurement.', 'De snelste versie doet 9 keer minder werk, voor 4 kB meer flash en 1 kB RAM. De energie is een schatting, geen meting.', 'La version la plus rapide fait 9 fois moins de travail, pour 4 ko de flash en plus et 1 ko de RAM. L’énergie est une estimation, pas une mesure.')
+          h3= t('What the faster version costs', 'Wat de snellere versie kost', 'Ce que coûte la version plus rapide')
+          p= t('Since the paper I rewrote the search for repeats. It now uses a hash table to remember where each pair of bytes occurred. The packet stays just as small, but the compressor needs more flash and RAM.', 'Sinds de paper herschreef ik hoe herhalingen gezocht worden. De compressor onthoudt nu in een hashtabel waar elk paar bytes voorkwam. Het pakket blijft even klein, maar de compressor heeft meer flash en RAM nodig.', 'Depuis l’article, j’ai réécrit la recherche de répétitions. Le compresseur retient maintenant dans une table de hachage où chaque paire d’octets est apparue. Le paquet reste aussi petit, mais le compresseur demande plus de flash et de RAM.')
+          +gainList(gains)
+          p: a(href=home(page) + 'faster-ghc/')= t('How I made the search faster, step by step', 'Hoe ik het zoeken sneller maakte, stap voor stap', 'Comment j’ai accéléré la recherche, étape par étape')
           details.deeper
             summary= t('How I calculated this', 'Hoe ik dit berekende', 'Comment j’ai calculé cela')
             div

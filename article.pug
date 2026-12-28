@@ -57,7 +57,7 @@ include common.pug
     [t('Stop early', 'Vroeger stoppen', 'S’arrêter plus tôt'), t('Ends the search when nothing better can follow.', 'Stopt met zoeken als er niets beters meer kan komen.', 'Arrête la recherche quand rien de mieux ne peut suivre.'), 23414, 4084, 344],
     [t('Four bytes at a time', 'Vier bytes tegelijk', 'Quatre octets à la fois'), t('Searches in steps of four bytes, as many as the processor handles at once.', 'Zoekt in stappen van vier bytes, zoveel als de processor in één keer aankan.', 'Avance par quatre octets, autant que le processeur en traite d’un coup.'), 18243, 4060, 336],
     [t('Fine-tuning', 'Fijnregeling', 'Réglages fins'), t('Small changes to the same search.', 'Kleine wijzigingen aan dezelfde zoektocht.', 'De petits changements à la même recherche.'), 16951, 3780, 336],
-    [t('Lists of positions', 'Lijsten met posities', 'Listes de positions'), t('Remembers where each pair of bytes occurred, so it no longer has to look everywhere.', 'Onthoudt waar elk paar bytes voorkwam, en hoeft dus niet meer overal te zoeken.', 'Retient où chaque paire d’octets est apparue : plus besoin de chercher partout.'), 11589, 4292, 1016],
+    [t('Hash table', 'Hashtabel', 'Table de hachage'), t('Remembers where each pair of bytes occurred, so it no longer has to look everywhere.', 'Onthoudt waar elk paar bytes voorkwam, en hoeft dus niet meer overal te zoeken.', 'Retient où chaque paire d’octets est apparue : plus besoin de chercher partout.'), 11589, 4292, 1016],
   ];
   const faster = (cycles, own, added, radio, total) => [(own + added * cycles / initialCycles) / total * 100, radio / total * 100];
   const onFast = cycles => faster(cycles, 125.3, 205.5, 254.9, 465.1);
@@ -112,6 +112,19 @@ mixin energyChart
                   i(class=energyParts[n][0] style=`--size:${size.toFixed(1)}`)&attributes(explain('energy-' + r + n, `${energyParts[n][1]}`, t(`${Math.round(size)} of every 100 parts of energy that the packet takes without GHC.`, `${Math.round(size)} van elke 100 delen energie die het pakket zonder GHC kost.`, `${Math.round(size)} parts d’énergie sur 100 que le paquet demande sans GHC.`) + (b ? t(` Without GHC: ${Math.round(was)}.`, ` Zonder GHC: ${Math.round(was)}.`, ` Sans GHC : ${Math.round(was)}.`) : ''), true))
                 b= Math.round(bar[0] + bar[1])
     p.note= t('One DIO, a packet of the routing protocol RPL. 100 is the energy it takes without GHC. The energy at 250 kbit/s was measured on an nRF52840. At 10 kbit/s it was calculated from the packet sizes and the power of a CC1200 radio.', 'Eén DIO, een pakket van het routeringsprotocol RPL. 100 is de energie die het kost zonder GHC. De energie op 250 kbit/s is gemeten op een nRF52840. Op 10 kbit/s is ze berekend uit de pakketgroottes en het vermogen van een CC1200-radio.', 'Un DIO, un paquet du protocole de routage RPL. 100 est l’énergie qu’il demande sans GHC. À 250 kbit/s, l’énergie a été mesurée sur un nRF52840. À 10 kbit/s, elle a été calculée à partir de la taille des paquets et de la puissance d’une radio CC1200.')
+
+//- One version against another: [what, before, after, difference]
+mixin gainList(gains)
+  dl.gains
+    each gain in gains
+      div
+        dt= gain[0]
+        dd
+          if gain[1]
+            span.before #{gain[1]} →
+            = ' '
+          b= gain[2]
+          span.difference= gain[3]
 
 //- Roles as printed in the paper about GHC
 mixin thanks

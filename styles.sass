@@ -1272,20 +1272,6 @@ summary
       border-radius: 4px
       background: var(--strong)
 
-  .flash i, .ram i
-    background: var(--accent)
-
-  .first i
-    background: color-mix(in srgb, var(--ink) 45%, var(--paper))
-
-  // 100: what the packet takes without GHC
-  .joules .meter::after
-    content: ""
-    position: absolute
-    inset-block: -4px
-    left: calc(100 / 126 * 100%)
-    border-left: 2px dashed var(--ink)
-
 // The conclusion of the paper, and what changed since
 .verdicts
   display: grid
@@ -1476,6 +1462,371 @@ details.deeper
   span
     display: block
     font-size: 1rem
+
+// The first version against the last
+.gains
+  display: grid
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr))
+  gap: 1.5rem clamp(1.2rem, 3vw, 2.5rem)
+  margin-block: 1.8rem 0
+
+  dt
+    font-weight: 700
+
+  dd
+    margin: 0
+
+  b
+    display: block
+    font-size: clamp(2.2rem, 4vw, 3.2rem)
+    line-height: 1.15
+    letter-spacing: -.03em
+    white-space: nowrap
+
+  .difference
+    font-size: 1rem
+
+.gains + p
+  margin-top: 1.8rem
+
+.gains + h3, .versions ~ h3
+  margin-top: 3.4rem
+  margin-bottom: .6rem
+
+// Every version, with bars on one scale and the change at each step
+.versions
+  width: 100%
+  margin-block: 1.2rem 1.8rem
+  border-collapse: collapse
+  font-variant-numeric: tabular-nums
+
+  th, td
+    padding: .6rem 0 .6rem 1.4rem
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper))
+    text-align: right
+
+  th:first-child
+    padding-left: 0
+    text-align: left
+
+  thead th
+    font-size: 1rem
+    line-height: 1.25
+    vertical-align: bottom
+
+  small
+    display: block
+    font-size: .9375rem
+    font-weight: 400
+
+  thead th:nth-child(2), .cycles
+    width: 40%
+    text-align: left
+
+  thead th:nth-child(3)
+    max-width: 9rem
+
+  tbody th
+    font-weight: 400
+
+  .bar
+    display: flex
+    align-items: center
+    gap: .6rem
+
+    i
+      width: calc(var(--size) * .82%)
+      height: 18px
+      border-radius: 0 4px 4px 0
+      background: var(--middle)
+
+  .chosen
+    th, td
+      font-weight: 700
+
+    .bar i
+      background: var(--strong)
+
+  .trial .bar i
+    background: none
+    border: 1.5px dashed var(--strong)
+
+// One dot for each packet
+.packets
+  .grid
+    stroke: color-mix(in srgb, var(--ink) 14%, var(--paper))
+
+  .grid.base
+    stroke: color-mix(in srgb, var(--ink) 55%, var(--paper))
+
+  .axis
+    font-size: .85em
+    fill: color-mix(in srgb, var(--ink) 72%, var(--paper))
+
+  .target
+    fill: transparent
+
+  .dot
+    fill: var(--strong)
+    stroke: var(--paper)
+    stroke-width: 2
+
+  .dot.chosen
+    fill: var(--accent)
+    stroke: var(--ink)
+
+// A variable or formula in a sentence
+.article p code
+  font: 400 1em/1 "TV Mono Narrow", monospace
+  word-spacing: -.25em
+  white-space: nowrap
+
+// Bytes in a sentence, set apart from the numbers around them
+.article code.byte
+  padding: .08em .35em
+  border-radius: 4px
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper))
+  font: 400 .95em/1 "TV Mono Narrow", monospace
+  word-spacing: -.2em
+  white-space: nowrap
+
+// Rust, as it is in the source
+.source-code
+  max-width: 46rem
+  margin: 1.4rem 0
+  padding: 1.1rem 1.3rem
+  overflow-x: auto
+  border-radius: 8px
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper))
+  font: 400 1rem/1.5 "TV Mono Narrow", monospace
+
+  code
+    font: inherit
+
+  // The blue and amber of the article, dark enough to read as text
+  --code-blue: #2447b8
+  --code-amber: #8a4b00
+  --code-green: #0b6b4a
+  --code-pink: #a3195b
+
+  html[data-theme=dark] &
+    --code-blue: #9db4ff
+    --code-amber: #f0b04a
+    --code-green: #6fdcae
+    --code-pink: #ff9cc6
+
+  .keyword
+    color: var(--code-blue)
+
+  .number
+    color: var(--code-amber)
+
+  .type
+    color: var(--code-green)
+
+  .call
+    color: var(--code-pink)
+
+  .comment
+    color: color-mix(in srgb, var(--ink) 68%, var(--paper))
+
+.facts-list
+  max-width: 60ch
+  margin-block: 1.2rem
+
+  li
+    padding-block: .4rem
+
+  b
+    font-weight: 700
+
+.looking
+  margin-block: 1.2rem
+
+// An idea: the story next to a drawing of it
+.idea
+  display: grid
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+  gap: 2rem clamp(2rem, 5vw, 4.5rem)
+  align-items: start
+
+  + h3
+    margin-top: 2.6rem
+    margin-bottom: 1rem
+
+  .captions
+    min-height: 8rem
+
+// Two searches next to each other. Each square is an earlier byte, and lights up when the search tries it.
+.lanes
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: 1.5rem clamp(1.2rem, 3vw, 2.5rem)
+
+  h3
+    font-size: 1.1875rem
+
+  p
+    margin: .2rem 0 .8rem
+    font-size: 1rem
+    line-height: 1.2
+
+  p b
+    margin-right: .15rem
+    font-size: 2.6rem
+    letter-spacing: -.03em
+
+.places
+  display: grid
+  grid-template-columns: repeat(16, 1fr)
+  gap: 3px
+
+  i
+    aspect-ratio: 1
+    border-radius: 2px
+    background: color-mix(in srgb, var(--ink) 10%, var(--paper))
+
+  .tried
+    background: var(--middle)
+
+  .hit
+    background: var(--accent)
+    box-shadow: 0 0 0 2px var(--ink)
+
+  .run &
+    .tried
+      animation: try .25s calc(var(--n) * 28ms) backwards
+
+@keyframes try
+  from
+    background: color-mix(in srgb, var(--ink) 10%, var(--paper))
+    box-shadow: none
+  50%
+    background: var(--strong)
+
+.again
+  margin-top: 1.2rem
+  padding: .55rem 1rem
+  border: 1.5px solid var(--ink)
+  border-radius: 6px
+  background: none
+  color: var(--ink)
+  font: inherit
+  cursor: pointer
+
+  &[hidden]
+    display: none
+
+  &:hover
+    background: var(--ink)
+    color: var(--paper)
+
+// Before and after, on the scale of the first version
+.score
+  margin-top: 3rem
+
+  p
+    margin-bottom: .5rem
+
+  b
+    margin-left: .5rem
+    font-size: 1.6rem
+    letter-spacing: -.02em
+
+  .meter
+    position: relative
+    height: 16px
+    border-radius: 4px
+    background: color-mix(in srgb, var(--ink) 6%, var(--paper))
+
+  i
+    position: absolute
+    inset-block: 0
+    left: 0
+    width: calc(var(--size) * 1%)
+    border-radius: 4px
+    background: var(--strong)
+
+  .was
+    background: var(--pale)
+
+// Four bytes, compared in one go
+.xor
+  display: grid
+  grid-template-columns: auto minmax(0, 1fr)
+  gap: .3rem 1.2rem
+  align-items: center
+
+  .what
+    margin: 0
+    font-size: 1rem
+    font-weight: 700
+
+  .bytes i
+    width: 25%
+    max-width: 5rem
+    font-size: 1.6rem
+
+  .bytes .found.found
+    background: var(--accent)
+    color: var(--dark)
+    box-shadow: inset 0 0 0 2.5px var(--ink)
+
+// The index: from an entry to a place, and from there to the one before
+.hunt
+  display: block
+  width: 100%
+  overflow: visible
+  font-size: 15px
+
+  text
+    fill: var(--ink)
+
+  .entry rect
+    fill: color-mix(in srgb, var(--ink) 8%, var(--paper))
+
+  .entry .inside
+    font-family: "TV Mono Narrow", monospace
+
+  .entry.hot rect
+    fill: var(--accent)
+
+  .entry.hot text
+    fill: var(--dark)
+    font-weight: 700
+
+  .place
+    fill: color-mix(in srgb, var(--ink) 10%, var(--paper))
+
+  .place[data-hot]
+    fill: var(--middle)
+
+  .place.hot
+    fill: var(--accent)
+    stroke: var(--ink)
+    stroke-width: 2
+
+  .hop
+    fill: none
+    stroke: var(--ink)
+    stroke-width: 2.5
+    stroke-linecap: round
+    stroke-linejoin: round
+
+.cards
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: 1.2rem clamp(1.2rem, 3vw, 2rem)
+  max-width: none
+  margin-block: 2.4rem
+
+  li
+    padding: 1.2rem 1.4rem
+    border-radius: 10px
+    background: color-mix(in srgb, var(--ink) 6%, var(--paper))
+
+  .article & p
+    margin: .3rem 0 0
 
 // Drawings in steps
 .off
@@ -2045,8 +2396,37 @@ details.deeper
   .growing .rank
     font-size: 32px
 
-  .growing, .tricks li, .verdicts
+  .growing, .tricks li, .verdicts, .idea, .cards
     grid-template-columns: 1fr
+
+  .gains
+    grid-template-columns: 1fr 1fr
+
+  .versions
+    thead
+      display: none
+
+    tr
+      display: grid
+      grid-template-columns: repeat(4, 1fr)
+      gap: .3rem .8rem
+      padding-block: .9rem
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper))
+
+    th, td, .cycles
+      width: auto
+      padding: 0
+      border: 0
+      text-align: left
+
+    tbody th, .cycles
+      grid-column: 1 / -1
+
+    td[data-name]::before
+      content: attr(data-name)
+      display: block
+      font-size: .9375rem
+      font-weight: 400
 
   .memory
     grid-template-columns: 1fr

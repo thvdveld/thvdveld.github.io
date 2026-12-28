@@ -51,6 +51,7 @@
           <ul>
             <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
             <li><a href="/fr/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
+            <li><a href="/fr/faster-ghc/"><b>Optimiser GHC</b><span>De la force brute à la table de hachage</span></a></li>
             <li><a href="/fr/rpl/"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
           </ul>
         </details><a href="/fr/#publications">Publications</a><a href="/fr/#education">Formation</a><a href="/fr/#skills">Compétences</a><a href="/fr/#contact">Contact</a>
@@ -410,112 +411,26 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
             </div>
             <p class="note">Un DIO, un paquet du protocole de routage RPL. 100 est l’énergie qu’il demande sans GHC. À 250 kbit/s, l’énergie a été mesurée sur un nRF52840. À 10 kbit/s, elle a été calculée à partir de la taille des paquets et de la puissance d’une radio CC1200.</p>
           </div>
-          <h3>Ce que coûtent les versions plus rapides</h3>
-          <p>Depuis l’article, j’ai réécrit la recherche de répétitions en cinq étapes. Le paquet reste aussi petit, mais le code grandit.</p>
-          <table class="compare">
-            <thead>
-              <tr>
-                <th scope="col">Version</th>
-                <th scope="col">Travail <small>cycles pour un DIO</small></th>
-                <th scope="col">Énergie, radio rapide <small>100 : sans GHC</small></th>
-                <th scope="col">Flash en plus <small>octets, pour le code</small></th>
-                <th scope="col">RAM <small>octets, pendant la compression</small></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="first">
-                <th scope="row">Version de l’article <small>Compare chaque octet à tout ce qui précède.</small></th>
-                <td class="cycles" data-name="Travail"><span>104 587</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>126</span>
-                  <div class="meter"><i style="--size:99.9"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>0</span>
-                  <div class="meter"><i style="--size:0.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>128</span>
-                  <div class="meter"><i style="--size:12.6"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Recherche sur deux octets <small>Cherche deux octets à la fois au lieu d’un, ce qui donne moins de fausses pistes.</small></th>
-                <td class="cycles" data-name="Travail"><span>26 876</span>
-                  <div class="meter"><i style="--size:25.7"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>93</span>
-                  <div class="meter"><i style="--size:73.9"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>+4 016</span>
-                  <div class="meter"><i style="--size:93.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">S’arrêter plus tôt <small>Arrête la recherche quand rien de mieux ne peut suivre.</small></th>
-                <td class="cycles" data-name="Travail"><span>23 414</span>
-                  <div class="meter"><i style="--size:22.4"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>92</span>
-                  <div class="meter"><i style="--size:72.7"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>+4 084</span>
-                  <div class="meter"><i style="--size:95.2"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Quatre octets à la fois <small>Avance par quatre octets, autant que le processeur en traite d’un coup.</small></th>
-                <td class="cycles" data-name="Travail"><span>18 243</span>
-                  <div class="meter"><i style="--size:17.4"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>89</span>
-                  <div class="meter"><i style="--size:71.0"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>+4 060</span>
-                  <div class="meter"><i style="--size:94.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Réglages fins <small>De petits changements à la même recherche.</small></th>
-                <td class="cycles" data-name="Travail"><span>16 951</span>
-                  <div class="meter"><i style="--size:16.2"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>89</span>
-                  <div class="meter"><i style="--size:70.6"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>+3 780</span>
-                  <div class="meter"><i style="--size:88.1"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Listes de positions <small>Retient où chaque paire d’octets est apparue : plus besoin de chercher partout.</small></th>
-                <td class="cycles" data-name="Travail"><span>11 589</span>
-                  <div class="meter"><i style="--size:11.1"></i></div>
-                </td>
-                <td class="joules" data-name="Énergie, radio rapide"><span>87</span>
-                  <div class="meter"><i style="--size:68.8"></i></div>
-                </td>
-                <td class="flash" data-name="Flash en plus"><span>+4 292</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>1 016</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p>La version la plus rapide fait 9 fois moins de travail, pour 4 ko de flash en plus et 1 ko de RAM. L’énergie est une estimation, pas une mesure.</p>
+          <h3>Ce que coûte la version plus rapide</h3>
+          <p>Depuis l’article, j’ai réécrit la recherche de répétitions. Le compresseur retient maintenant dans une table de hachage où chaque paire d’octets est apparue. Le paquet reste aussi petit, mais le compresseur demande plus de flash et de RAM.</p>
+          <dl class="gains">
+            <div>
+              <dt>Cycles pour un DIO</dt>
+              <dd><span class="before">104 587 →</span> <b>11 589</b><span class="difference">9,0× moins</span>
+              </dd>
+            </div>
+            <div>
+              <dt>RAM</dt>
+              <dd><span class="before">128 o →</span> <b>1 016 o</b><span class="difference">+888 octets</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Flash</dt>
+              <dd><span class="before">version de l’article →</span> <b>+4,3 ko</b><span class="difference">+4 292 octets</span>
+              </dd>
+            </div>
+          </dl>
+          <p><a href="/fr/faster-ghc/">Comment j’ai accéléré la recherche, étape par étape</a></p>
           <details class="deeper">
             <summary>Comment j’ai calculé cela</summary>
             <div>
@@ -665,7 +580,7 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
         <div class="wrap">
           <h2>En savoir plus</h2>
           <p>L’article contient toutes les mesures. Le code est public, mais ne fait pas partie de la version officielle de smoltcp.</p>
-          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lire l’article</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Voir le code</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/rpl/">Comment fonctionne RPL</a>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lire l’article</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Voir le code</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/faster-ghc/">Optimiser un compresseur 6LoWPAN-GHC</a><a href="/fr/rpl/">Comment fonctionne RPL</a>
           </div>
         </div>
       </section>

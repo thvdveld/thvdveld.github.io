@@ -51,6 +51,7 @@
           <ul>
             <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
             <li><a href="/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
+            <li><a href="/faster-ghc/"><b>Optimizing GHC</b><span>From brute force to a hash table</span></a></li>
             <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
           </ul>
         </details><a href="/#publications">Publications</a><a href="/#education">Education</a><a href="/#skills">Skills</a><a href="/#contact">Contact</a>
@@ -410,112 +411,26 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
             </div>
             <p class="note">One DIO, a packet of the routing protocol RPL. 100 is the energy it takes without GHC. The energy at 250 kbit/s was measured on an nRF52840. At 10 kbit/s it was calculated from the packet sizes and the power of a CC1200 radio.</p>
           </div>
-          <h3>What the faster versions cost</h3>
-          <p>Since the paper I rewrote the search for repeats in five steps. The packet stays just as small, but the code grows.</p>
-          <table class="compare">
-            <thead>
-              <tr>
-                <th scope="col">Version</th>
-                <th scope="col">Work <small>cycles for one DIO</small></th>
-                <th scope="col">Energy, fast radio <small>100 is without GHC</small></th>
-                <th scope="col">More flash <small>bytes, for the code</small></th>
-                <th scope="col">RAM <small>bytes, while compressing</small></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="first">
-                <th scope="row">Version in the paper <small>Compares every byte with everything before it.</small></th>
-                <td class="cycles" data-name="Work"><span>104,587</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>126</span>
-                  <div class="meter"><i style="--size:99.9"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>0</span>
-                  <div class="meter"><i style="--size:0.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>128</span>
-                  <div class="meter"><i style="--size:12.6"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Two-byte search <small>Looks for two bytes at once instead of one, which gives fewer false hits.</small></th>
-                <td class="cycles" data-name="Work"><span>26,876</span>
-                  <div class="meter"><i style="--size:25.7"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>93</span>
-                  <div class="meter"><i style="--size:73.9"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>+4,016</span>
-                  <div class="meter"><i style="--size:93.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Stop early <small>Ends the search when nothing better can follow.</small></th>
-                <td class="cycles" data-name="Work"><span>23,414</span>
-                  <div class="meter"><i style="--size:22.4"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>92</span>
-                  <div class="meter"><i style="--size:72.7"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>+4,084</span>
-                  <div class="meter"><i style="--size:95.2"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Four bytes at a time <small>Searches in steps of four bytes, as many as the processor handles at once.</small></th>
-                <td class="cycles" data-name="Work"><span>18,243</span>
-                  <div class="meter"><i style="--size:17.4"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>89</span>
-                  <div class="meter"><i style="--size:71.0"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>+4,060</span>
-                  <div class="meter"><i style="--size:94.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Fine-tuning <small>Small changes to the same search.</small></th>
-                <td class="cycles" data-name="Work"><span>16,951</span>
-                  <div class="meter"><i style="--size:16.2"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>89</span>
-                  <div class="meter"><i style="--size:70.6"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>+3,780</span>
-                  <div class="meter"><i style="--size:88.1"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Lists of positions <small>Remembers where each pair of bytes occurred, so it no longer has to look everywhere.</small></th>
-                <td class="cycles" data-name="Work"><span>11,589</span>
-                  <div class="meter"><i style="--size:11.1"></i></div>
-                </td>
-                <td class="joules" data-name="Energy, fast radio"><span>87</span>
-                  <div class="meter"><i style="--size:68.8"></i></div>
-                </td>
-                <td class="flash" data-name="More flash"><span>+4,292</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>1,016</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p>The fastest version does 9 times less work, for 4 kB more flash and 1 kB of RAM. The energy is an estimate, not a measurement.</p>
+          <h3>What the faster version costs</h3>
+          <p>Since the paper I rewrote the search for repeats. It now uses a hash table to remember where each pair of bytes occurred. The packet stays just as small, but the compressor needs more flash and RAM.</p>
+          <dl class="gains">
+            <div>
+              <dt>Cycles for one DIO</dt>
+              <dd><span class="before">104,587 →</span> <b>11,589</b><span class="difference">9.0× fewer</span>
+              </dd>
+            </div>
+            <div>
+              <dt>RAM</dt>
+              <dd><span class="before">128 B →</span> <b>1,016 B</b><span class="difference">+888 bytes</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Flash</dt>
+              <dd><span class="before">paper version →</span> <b>+4.3 kB</b><span class="difference">+4,292 bytes</span>
+              </dd>
+            </div>
+          </dl>
+          <p><a href="/faster-ghc/">How I made the search faster, step by step</a></p>
           <details class="deeper">
             <summary>How I calculated this</summary>
             <div>
@@ -665,7 +580,7 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
         <div class="wrap">
           <h2>Read more</h2>
           <p>The paper has all the measurements. The code is public, but it is not part of the official smoltcp.</p>
-          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Read the paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">See the code</a><a href="/6lowpan/">How 6LoWPAN works</a><a href="/rpl/">How RPL works</a>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Read the paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">See the code</a><a href="/6lowpan/">How 6LoWPAN works</a><a href="/faster-ghc/">Optimizing a 6LoWPAN-GHC compressor</a><a href="/rpl/">How RPL works</a>
           </div>
         </div>
       </section>

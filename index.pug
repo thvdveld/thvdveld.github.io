@@ -183,6 +183,10 @@ mixin cover(name)
         - for (let i = 0; i < count; i++)
           rect(x=side * 186 + i % 5 * 27 + 1 y=Math.floor(i / 5) * 15 + 1 width="24" height="12" rx="2")
       path(d="M147 75h26m-9 -9l9 9l-9 9")
+    else if name === 'faster-ghc'
+      //- The cycles of every version, for one packet
+      each cycles, i in [104587, 26876, 23414, 18243, 16951, 11589]
+        rect(class=i ? '' : 'light' x="2" y=i * 25 + 2 width=cycles / 104587 * 316 height="19" rx="3")
     else
       //- A tree of radios
       path(d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130")

@@ -51,6 +51,7 @@
           <ul>
             <li><a href="/nl/6lowpan/"><b>6LoWPAN</b><span>IPv6 in kleine radioframes</span></a></li>
             <li><a href="/nl/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Kortere pakketten van elke soort</span></a></li>
+            <li><a href="/nl/faster-ghc/"><b>GHC optimaliseren</b><span>Van brute force tot hashtabel</span></a></li>
             <li><a href="/nl/rpl/"><b>RPL</b><span>De weg vinden tussen kleine radio’s</span></a></li>
           </ul>
         </details><a href="/nl/#publications">Publicaties</a><a href="/nl/#education">Opleiding</a><a href="/nl/#skills">Vaardigheden</a><a href="/nl/#contact">Contact</a>
@@ -410,112 +411,26 @@ Ga 66 bytes terug en neem er 5: het einde van het adres van de ontvanger. Het pa
             </div>
             <p class="note">Eén DIO, een pakket van het routeringsprotocol RPL. 100 is de energie die het kost zonder GHC. De energie op 250 kbit/s is gemeten op een nRF52840. Op 10 kbit/s is ze berekend uit de pakketgroottes en het vermogen van een CC1200-radio.</p>
           </div>
-          <h3>Wat de snellere versies kosten</h3>
-          <p>Sinds de paper herschreef ik in vijf stappen hoe herhalingen gezocht worden. Het pakket blijft even klein, maar de code groeit.</p>
-          <table class="compare">
-            <thead>
-              <tr>
-                <th scope="col">Versie</th>
-                <th scope="col">Werk <small>cycli voor één DIO</small></th>
-                <th scope="col">Energie, snelle radio <small>100 is zonder GHC</small></th>
-                <th scope="col">Meer flash <small>bytes, voor de code</small></th>
-                <th scope="col">RAM <small>bytes, tijdens het comprimeren</small></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="first">
-                <th scope="row">Versie in de paper <small>Vergelijkt elke byte met alles ervoor.</small></th>
-                <td class="cycles" data-name="Werk"><span>104.587</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>126</span>
-                  <div class="meter"><i style="--size:99.9"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>0</span>
-                  <div class="meter"><i style="--size:0.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>128</span>
-                  <div class="meter"><i style="--size:12.6"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Zoeken op twee bytes <small>Zoekt meteen naar twee bytes in plaats van één, wat minder valse treffers geeft.</small></th>
-                <td class="cycles" data-name="Werk"><span>26.876</span>
-                  <div class="meter"><i style="--size:25.7"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>93</span>
-                  <div class="meter"><i style="--size:73.9"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>+4.016</span>
-                  <div class="meter"><i style="--size:93.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Vroeger stoppen <small>Stopt met zoeken als er niets beters meer kan komen.</small></th>
-                <td class="cycles" data-name="Werk"><span>23.414</span>
-                  <div class="meter"><i style="--size:22.4"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>92</span>
-                  <div class="meter"><i style="--size:72.7"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>+4.084</span>
-                  <div class="meter"><i style="--size:95.2"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>344</span>
-                  <div class="meter"><i style="--size:33.9"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Vier bytes tegelijk <small>Zoekt in stappen van vier bytes, zoveel als de processor in één keer aankan.</small></th>
-                <td class="cycles" data-name="Werk"><span>18.243</span>
-                  <div class="meter"><i style="--size:17.4"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>89</span>
-                  <div class="meter"><i style="--size:71.0"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>+4.060</span>
-                  <div class="meter"><i style="--size:94.6"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Fijnregeling <small>Kleine wijzigingen aan dezelfde zoektocht.</small></th>
-                <td class="cycles" data-name="Werk"><span>16.951</span>
-                  <div class="meter"><i style="--size:16.2"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>89</span>
-                  <div class="meter"><i style="--size:70.6"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>+3.780</span>
-                  <div class="meter"><i style="--size:88.1"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>336</span>
-                  <div class="meter"><i style="--size:33.1"></i></div>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Lijsten met posities <small>Onthoudt waar elk paar bytes voorkwam, en hoeft dus niet meer overal te zoeken.</small></th>
-                <td class="cycles" data-name="Werk"><span>11.589</span>
-                  <div class="meter"><i style="--size:11.1"></i></div>
-                </td>
-                <td class="joules" data-name="Energie, snelle radio"><span>87</span>
-                  <div class="meter"><i style="--size:68.8"></i></div>
-                </td>
-                <td class="flash" data-name="Meer flash"><span>+4.292</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-                <td class="ram" data-name="RAM"><span>1.016</span>
-                  <div class="meter"><i style="--size:100.0"></i></div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p>De snelste versie doet 9 keer minder werk, voor 4 kB meer flash en 1 kB RAM. De energie is een schatting, geen meting.</p>
+          <h3>Wat de snellere versie kost</h3>
+          <p>Sinds de paper herschreef ik hoe herhalingen gezocht worden. De compressor onthoudt nu in een hashtabel waar elk paar bytes voorkwam. Het pakket blijft even klein, maar de compressor heeft meer flash en RAM nodig.</p>
+          <dl class="gains">
+            <div>
+              <dt>Cycli voor één DIO</dt>
+              <dd><span class="before">104.587 →</span> <b>11.589</b><span class="difference">9,0× minder</span>
+              </dd>
+            </div>
+            <div>
+              <dt>RAM</dt>
+              <dd><span class="before">128 B →</span> <b>1.016 B</b><span class="difference">+888 bytes</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Flash</dt>
+              <dd><span class="before">paperversie →</span> <b>+4,3 kB</b><span class="difference">+4.292 bytes</span>
+              </dd>
+            </div>
+          </dl>
+          <p><a href="/nl/faster-ghc/">Hoe ik het zoeken sneller maakte, stap voor stap</a></p>
           <details class="deeper">
             <summary>Hoe ik dit berekende</summary>
             <div>
@@ -665,7 +580,7 @@ Ga 66 bytes terug en neem er 5: het einde van het adres van de ontvanger. Het pa
         <div class="wrap">
           <h2>Meer lezen</h2>
           <p>In de paper staan alle metingen. De code is openbaar, maar zit niet in de officiële smoltcp.</p>
-          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lees de paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Bekijk de code</a><a href="/nl/6lowpan/">Hoe 6LoWPAN werkt</a><a href="/nl/rpl/">Hoe RPL werkt</a>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lees de paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Bekijk de code</a><a href="/nl/6lowpan/">Hoe 6LoWPAN werkt</a><a href="/nl/faster-ghc/">Een 6LoWPAN-GHC-compressor optimaliseren</a><a href="/nl/rpl/">Hoe RPL werkt</a>
           </div>
         </div>
       </section>

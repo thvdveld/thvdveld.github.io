@@ -65,6 +65,7 @@
           <ul>
             <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
             <li><a href="/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
+            <li><a href="/faster-ghc/"><b>Optimizing GHC</b><span>From brute force to a hash table</span></a></li>
             <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
           </ul>
         </details><a href="#publications">Publications</a><a href="#education">Education</a><a href="#skills">Skills</a><a href="#contact">Contact</a>
@@ -248,6 +249,18 @@
               </svg>
               <h3><a href="/6lowpan-ghc/">How 6LoWPAN-GHC works</a></h3>
               <p>It also shortens what 6LoWPAN leaves alone. I measured when that saves energy.</p>
+            </li>
+            <li class="green">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="light" x="2" y="2" width="316" height="19" rx="3"></rect>
+                <rect x="2" y="27" width="81.20336179448688" height="19" rx="3"></rect>
+                <rect x="2" y="52" width="70.74324724870203" height="19" rx="3"></rect>
+                <rect x="2" y="77" width="55.119546406341136" height="19" rx="3"></rect>
+                <rect x="2" y="102" width="51.21588725176169" height="19" rx="3"></rect>
+                <rect x="2" y="127" width="35.015097478654134" height="19" rx="3"></rect>
+              </svg>
+              <h3><a href="/faster-ghc/">Optimizing a 6LoWPAN-GHC compressor</a></h3>
+              <p>Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.</p>
             </li>
             <li class="pink">
               <svg viewBox="0 0 320 150" aria-hidden="true">

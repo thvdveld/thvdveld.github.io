@@ -158,6 +158,25 @@ for (const player of document.querySelectorAll('.player')) {
 }
 
 // ---------------------------
+// Two searches that run next to each other, when they come in sight and with the button
+// ---------------------------
+if (!calm.matches) for (const race of document.querySelectorAll('.race')) {
+  const again = race.querySelector('.again');
+  function run() {
+    race.classList.remove('run');
+    race.offsetWidth; // makes the animations start over
+    race.classList.add('run');
+  }
+  again.hidden = false;
+  again.addEventListener('click', run);
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    run();
+  }, { threshold: .5 }).observe(race);
+}
+
+// ---------------------------
 // Routes: choose where A and B are, and see the way in three kinds of network
 // ---------------------------
 const routes = document.querySelector('.routes');
