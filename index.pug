@@ -1,233 +1,289 @@
+//-
+  The English text is in the page itself; Dutch and French sit next to it in
+  data-nl and data-fr. script.js swaps them. Paper and thesis titles are not translated.
+
+  Colours (see styles.sass): orange = embedded, pink = networking, purple = security.
+-
+  const tr = (nl, fr) => ({ 'data-nl': nl, 'data-fr': fr });
+
+  // Oldest first. The last paper is shown larger.
+  const publications = [
+    { year: 2020, papers: [
+      { title: 'Lightweight PUF based authentication scheme for fog architecture', doi: '10.1007/s11276-020-02491-0', journal: 'Wireless Networks', authors: 'R. De Smet, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
+    ] },
+    { year: 2021, papers: [] },
+    { year: 2022, papers: [
+      { title: 'Symmetric-key-based authentication among the nodes in a WSAN', doi: '10.3390/s22041403', journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'Circuitree: A Datalog Reasoner in Zero-Knowledge', doi: '10.1109/access.2022.3153366', journal: 'IEEE Access', authors: 'T. Godden, R. De Smet, C. Debruyne, T. Vandervelden, K. Steenhaut & A. Braeken', colour: 'purple' },
+      { title: 'SHA3 and Keccak variants computation speeds on constrained devices', doi: '10.1016/j.future.2021.09.042', journal: 'Future Generation Computer Systems', authors: 'T. Vandervelden, R. De Smet, K. Steenhaut & A. Braeken', colour: 'purple' },
+    ] },
+    { year: 2023, papers: [
+      { title: 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', doi: '10.3390/s24010073', journal: 'Sensors', authors: 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken & K. Steenhaut', colour: 'pink' },
+    ] },
+    { year: 2024, papers: [
+      { title: 'Overview of embedded Rust Operating Systems and Frameworks', doi: '10.3390/s24175818', journal: 'Sensors', authors: 'T. Vandervelden, R. De Smet, D. Deac, K. Steenhaut & A. Braeken', colour: 'orange', lead: true },
+    ] },
+  ];
+  const authors = names => names.replace('&', '&amp;')
+    .replace('T. Vandervelden', '<b>T. Vandervelden</b>')
+    .replace('R. De Smet', '<a class="author" href="https://rubdos.be">R. De Smet</a>');
+
+  // Text is 'English' or ['English', 'Dutch', 'French'].
+  const theses = [
+    { class: 'phd purple', title: 'Rust-based Internet of Things: a network protocol and security perspective', years: '2019–2025', degree: ['PhD', 'Doctoraat', 'Doctorat'], field: ['Engineering Sciences', 'Ingenieurswetenschappen', 'Sciences de l’Ingénieur'] },
+    { class: 'master orange', title: 'FPGA-based acoustic beamforming emulation', years: '2018–2019', degree: 'Master', field: ['Embedded systems', 'Embedded systemen', 'Systèmes embarqués'] },
+    { class: 'bachelor yellow', title: 'Firmware for a PCB milling machine', years: '2015–2018', degree: 'Bachelor', field: ['Electronics/ICT', 'Elektronica/ICT', 'Électronique/ICT'] },
+  ];
+
+  // Size says how well: large, medium or small. Core skills get a dark pill.
+  const skills = [
+    { title: ['Languages', 'Programmeertalen', 'Langages'], colour: 'yellow', items: [
+      { size: 'large', core: true, name: 'Rust' },
+      { size: 'large', name: 'C' },
+      { size: 'medium', name: 'Python' },
+      { size: 'medium', name: 'C++' },
+      { size: 'small', name: 'C#' },
+      { size: 'small', name: 'Java' },
+    ] },
+    { title: ['Embedded', 'Embedded', 'Embarqué'], colour: 'orange', items: [
+      { size: 'large', core: true, name: 'ARM', detail: 'Cortex-M' },
+      { size: 'large', name: ['Hardware abstraction', 'Hardware-abstractie', 'Abstraction matérielle'], detail: 'cc2538-hal' },
+      { size: 'medium', name: 'FPGA', detail: 'VHDL' },
+    ] },
+    { title: ['Networking', 'Netwerken', 'Réseaux'], colour: 'pink', items: [
+      { size: 'large', core: true, name: 'TCP/IP', detail: 'smoltcp' },
+      { size: 'large', core: true, name: '6LoWPAN', detail: 'smoltcp' },
+      { size: 'large', name: 'IEEE 802.15.4', detail: 'dot15d4' },
+      { size: 'large', name: 'IPv6' },
+      { size: 'medium', name: ['Routing', 'Routing', 'Routage'], detail: 'RPL' },
+      { size: 'medium', name: 'Transport', detail: 'UDP' },
+    ] },
+    { title: ['Security', 'Beveiliging', 'Sécurité'], colour: 'purple', items: [
+      { size: 'large', core: true, name: ['Cryptography', 'Cryptografie', 'Cryptographie'] },
+      { size: 'large', name: ['Authentication', 'Authenticatie', 'Authentification'] },
+      { size: 'medium', name: 'Hash', detail: 'SHA-3' },
+      { size: 'medium', name: 'Hash', detail: 'Keccak' },
+      { size: 'small', name: 'Physical unclonable functions' },
+      { size: 'small', name: 'Zero-knowledge proofs' },
+      { size: 'medium', name: 'Fuzzing' },
+    ] },
+    { title: ['Tools', 'Tools', 'Outils'], colour: 'blue', items: [
+      { size: 'large', name: 'Linux' },
+      { size: 'large', name: 'Git' },
+      { size: 'large', name: 'Debug', detail: 'probe-rs' },
+      { size: 'medium', name: 'Debug', detail: 'GDB' },
+      { size: 'medium', name: 'Debug', detail: 'OpenOCD' },
+      { size: 'medium', name: ['Network', 'Netwerk', 'Réseau'], detail: 'Wireshark' },
+      { size: 'medium', name: 'Lab', detail: ['Logic analyser', 'Logic analyser', 'Analyseur logique'] },
+      { size: 'medium', name: 'Lab', detail: ['Oscilloscope', 'Oscilloscoop', 'Oscilloscope'] },
+      { size: 'medium', name: 'CI/CD' },
+    ] },
+    { title: ['Writing and speaking', 'Talen en schrijven', 'Langues et rédaction'], colour: 'green', items: [
+      { size: 'large', name: ['Dutch', 'Nederlands', 'Néerlandais'], detail: ['native', 'moedertaal', 'langue maternelle'] },
+      { size: 'large', name: ['French', 'Frans', 'Français'], detail: ['fluent', 'vloeiend', 'courant'] },
+      { size: 'large', name: ['English', 'Engels', 'Anglais'], detail: ['fluent', 'vloeiend', 'courant'] },
+      { size: 'large', name: 'Typst' },
+      { size: 'medium', name: ['Scientific papers', 'Wetenschappelijke artikels', 'Articles scientifiques'], detail: ['6 published', '6 gepubliceerd', '6 publiés'] },
+      { size: 'medium', name: ['Teaching', 'Lesgeven', 'Enseignement'] },
+    ] },
+  ];
+
+mixin text(value)
+  if Array.isArray(value)
+    span(data-nl=value[1] data-fr=value[2])&attributes(attributes)= value[0]
+  else
+    span&attributes(attributes)= value
+
+mixin chevron
+  svg(viewBox="0 0 24 24" aria-hidden="true")
+    path(d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5")
+
+//- One row of the work list; the block is what opens
+mixin row(colour, kind, name, status)
+  details(class=colour name="work")
+    summary
+      +text(kind).kind
+      +text(name).name
+      +text(status).status
+      +chevron
+    .details
+      block
+
 doctype html
 html(lang="en")
   head
-    title="Thibaut Vandervelden"
     meta(charset="UTF-8")
-    meta(name="theme-color", content="#eef1f6")
-    meta(name="viewport", content="width=device-width, initial-scale=1.0")
-    meta(name="description", content="Personal website of Thibaut Vandervelden, an engineer and researcher specializing in embedded systems, network protocols, and security.")
-
-    link(rel="stylesheet", href="styles.css")
-    script(src="https://kit.fontawesome.com/90cce51829.js", crossorigin="anonymous")
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Roboto+Condensed:ital,wght@0,100..900;1,100..900&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
-
-  #card
-    #top-controls
-      #language-switch
-        button(data-lang="nl" aria-label="Switch language to Dutch") nl
-        button(data-lang="en" aria-label="Switch language to English") en
-        button(data-lang="fr" aria-label="Switch language to French") fr
-
-        label.theme-toggle(for="theme-toggle")
-          input#theme-toggle(type="checkbox" aria-label="Toggle dark mode")
-          span.theme-slider
-
-    #portrait
-      img(src="assets/portrait-resized.webp", alt="Portrait of Thibaut Vandervelden")
-      h1 Thibaut Vandervelden
-
-    hr
-
-    #info
-      #content
-        h1(data-lang="nl") Hi!
-        h1(data-lang="en") Hello!
-        h1(data-lang="fr") Salut!
-
-        p(data-lang="nl")
-         | Ik ben Thibaut Vandervelden, een ingenieur en onderzoeker met een expertise in embedded
-         | systemen, netwerkprotocollen en beveiliging. Tijdens mijn doctoraat aan de Vrije
-         | Universiteit Brussel heb ik me gespecialiseerd in de ontwikkeling van veilige en performante
-         | <strong>IoT</strong>-architecturen, met een focus op <strong>Rust</strong>-gebaseerde netwerkstacks,
-         | protocolontwerp en cryptografische toepassingen.
-
-        p(data-lang="en")
-         | I am Thibaut Vandervelden, an engineer and researcher specializing in embedded systems,
-         | network protocols, and security. During my PhD at the Vrije Universiteit Brussel, I focused on
-         | designing secure and high-performance <strong>IoT</strong> architectures, with an emphasis on
-         | <strong>Rust</strong>-based network stacks, protocol design, and cryptographic applications.
-
-        p(data-lang="fr")
-         | Je suis Thibaut Vandervelden, ingénieur et chercheur spécialisé en systèmes embarqués,
-         | protocoles réseau et sécurité. Lors de mon doctorat à la Vrije Universiteit Brussel, je me suis
-         | concentré sur la conception d’architectures <strong>IoT</strong> sécurisées et performantes, avec un
-         | accent sur les piles réseau basées sur <strong>Rust</strong>, la conception de protocoles et les
-         | applications cryptographiques.
-
-        hr
- 
-        h2(data-lang="nl") Ervaring
-        h2(data-lang="en") Experience
-        h2(data-lang="fr") Expérience
-
-        h3(data-lang="nl")
-         a(href="https://github.com/smoltcp-rs/smoltcp") smoltcp
-         |  maintainer
-        h3(data-lang="en")
-         a(href="https://github.com/smoltcp-rs/smoltcp") smoltcp
-         |  maintainer
-        h3(data-lang="fr")
-         a(href="https://github.com/smoltcp-rs/smoltcp") smoltcp
-         |  maintainer
-
-        ul(data-lang="nl")
-          li Rust netwerkstack voor embedded systemen
-          li Expertise in IPv4/IPv6, UDP/TCP, 6LoWPAN, RPL, SCHC, ...
-        ul(data-lang="en")
-          li Rust network stack for embedded systems
-          li Expertise in IPv4/IPv6, UDP/TCP, 6LoWPAN, RPL, SCHC, ...
-        ul(data-lang="fr")
-          li Pile réseau Rust pour systèmes embarqués
-          li Expertise en IPv4/IPv6, UDP/TCP, 6LoWPAN, RPL, SCHC, ...
-
-        h3(data-lang="nl") Doctoraarsonderzoeker aan de Vrije Universiteit Brussel
-        h3(data-lang="en") PhD Researcher at the Vrije Universiteit Brussel
-        h3(data-lang="fr") Chercheur doctorant à la Vrije Universiteit Brussel
-        
-        ul(data-lang="nl")
-          li Onderzoeksprojecten in cryptografie, netwerkprotocollen en embedded systemen
-          li Onderwijs in programmeren, elektronica en wiskunde
-        ul(data-lang="en")
-          li Research projects in cryptography, network protocols, and embedded systems
-          li Teaching programming, electronics, and mathematics
-        ul(data-lang="fr")
-          li Projets de recherche en cryptographie, protocoles réseau et systèmes embarqués
-          li Enseignement de la programmation, de l’électronique et des mathématiques
-
-      button(data-lang="nl", onclick="window.location.href='assets/cv-thibaut-vandervelden-nl.pdf'") CURRICULUM VITAE
-      button(data-lang="en", onclick="window.location.href='assets/cv-thibaut-vandervelden-en.pdf'") CURRICULUM VITAE
-      button(data-lang="fr", onclick="window.location.href='assets/cv-thibaut-vandervelden-fr.pdf'") CURRICULUM VITAE
-
-      hr
-
-      p 
-        | Contact me
-        |  
-        a(href="mailto:thibaut.vandervelden@hotmail.com") thibaut.vandervelden#[span.fa-solid.fa-at]hotmail.com
-
-
-      #portrait-links
-        a(href="https://linkedin.com/in/thvdveld/")
-         span.fa-brands.fa-linkedin
-
-        a(href="https://gitlab.com/thvdveld")
-          span.fa-brands.fa-gitlab
-
-        a(href="https://github.com/thvdveld")
-          span.fa-brands.fa-github
-
-        a(href="https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl")
-          span.fa-brands.fa-google-scholar
-
-        a(href="https://www.researchgate.net/profile/Thibaut-Vandervelden-2")
-          span.fa-brands.fa-researchgate
-
-  #card
-    #portrait
-      h1(data-lang="nl") Wetenschappelijke Publicaties
-      h1(data-lang="en") Scientific Publications
-      h1(data-lang="fr") Publications Scientifiques
-    
-    hr
-
-    #info
-      #content
-        ul 
-          li
-            #publication
-              span.pubtitle Overview of embedded Rust Operating Systems and Frameworks
-              p.authors <strong>T. Vandervelden</strong>, R. De Smet, D. Deac, K. Steenhaut & A. Braeken
-          li
-            #publication
-              span.pubtitle Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network
-              p.authors <strong>T. Vandervelden</strong>, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken & K. Steenhaut
-
-          li
-            #publication
-              span.pubtitle SHA3 and Keccak variants computation speeds on constrained devices
-              p.authors <strong>T. Vandervelden</strong>, R. De Smet, K. Steenhaut & A. Braeken
-
-          li
-            #publication
-              span.pubtitle Circuitree: A Datalog Reasoner in Zero-Knowledge
-              p.authors T. Godden, R. De Smet, C. Debruyne, <strong>T. Vandervelden</strong>, K. Steenhaut & A. Braeken
-          
-          li
-            #publication
-              span.pubtitle Symmetric-key-based authentication among the nodes in a WSAN
-              p.authors <strong>T. Vandervelden</strong>, R. De Smet, K. Steenhaut & A. Braeken
-
-          li
-            #publication
-              span.pubtitle Lightweight PUF based authentication scheme for fog architecture
-              p.authors R. De Smet, <strong>T. Vandervelden</strong>, K. Steenhaut & A. Braeken
-
-
-  script.
-    // ---------------------------
-    // Language switching
-    // ---------------------------
-    const buttons = document.querySelectorAll('#language-switch button[data-lang]');
-    // Only translatable content, NOT the switch buttons
-    const elements = document.querySelectorAll('[data-lang]:not(#language-switch button)');
-  
-    function setLanguage(lang) {
-      elements.forEach(el => {
-        el.style.display = el.dataset.lang === lang ? '' : 'none';
-      });
-      localStorage.setItem('lang', lang);
-      document.documentElement.lang = lang;
-    }
-  
-    buttons.forEach(btn => {
-      btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
-    });
-  
-    const savedLang = localStorage.getItem('lang') || 'nl';
-    setLanguage(savedLang);
-
-    // ---------------------------
-    // Theme switching (light/dark)
-    // ---------------------------
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-
-    function applyTheme(theme) {
-      // theme: 'light' | 'dark'
-      document.documentElement.dataset.theme = theme;
-      localStorage.setItem('theme', theme);
-
-      // Update slider state
-      if (themeToggle) themeToggle.checked = theme === 'dark';
-
-      // Update browser UI theme-color to match current theme
-      if (themeMeta) {
-        themeMeta.setAttribute('content', theme === 'dark' ? '#1a2029' : '#eef1f6');
+    title Thibaut Vandervelden
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    meta(name="theme-color" content="#ffffff")
+    meta(name="description" content="Thibaut Vandervelden, embedded software engineer in avionics, with a PhD on network protocols and security in Rust.")
+    link(rel="preload" href="assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin)
+    link(rel="stylesheet" href="styles.css")
+    //- Choose language and theme before the first paint
+    script.
+      {
+        const root = document.documentElement;
+        const saved = key => { try { return localStorage.getItem(key); } catch { return null; } };
+        const languages = ['nl', 'en', 'fr'];
+        root.lang = [saved('lang'), (navigator.language || '').slice(0, 2)].find(l => languages.includes(l)) || 'en';
+        root.dataset.theme = ['light', 'dark'].find(t => t === saved('theme'))
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       }
-    }
 
-    function getInitialTheme() {
-      const saved = localStorage.getItem('theme');
-      if (saved === 'light' || saved === 'dark') return saved;
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light';
-    }
+  body
+    header.wrap
+      span thvdveld.be
+      nav
+        a(href="#work" data-nl="Werk" data-fr="Parcours") Work
+        a(href="#publications" data-nl="Publicaties" data-fr="Publications") Publications
+        a(href="#education" data-nl="Opleiding" data-fr="Formation") Education
+        a(href="#skills" data-nl="Vaardigheden" data-fr="Compétences") Skills
+        a(href="#contact") Contact
+      .controls
+        .languages(role="group" aria-label="Language" data-nl-label="Taal" data-fr-label="Langue")
+          button(type="button" data-set-lang="nl" lang="nl" aria-label="NL, Nederlands") NL
+          button(type="button" data-set-lang="en" lang="en" aria-label="EN, English") EN
+          button(type="button" data-set-lang="fr" lang="fr" aria-label="FR, Français") FR
+        button.theme(type="button" aria-label="Dark version" data-nl-label="Donkere versie" data-fr-label="Version sombre")
+          svg(viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true")
+            circle.sun(cx="12" cy="12" r="4.2")
+            path.sun(d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4")
+            path.moon(stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z")
 
-    const initialTheme = getInitialTheme();
-    applyTheme(initialTheme);
+    main
+      .hero.wrap
+        h1(data-nl="Hi, ik ben Thibaut Vandervelden." data-fr="Bonjour, je suis Thibaut Vandervelden.") Hi, I’m Thibaut Vandervelden.
+        p.lead(
+          data-nl="Embedded software engineer bij ScioTeq, in de luchtvaart. Daarvoor een doctoraat over netwerkprotocollen en beveiliging in Rust."
+          data-fr="Ingénieur logiciel embarqué chez ScioTeq, dans l’avionique. Avant cela, un doctorat sur les protocoles réseau et la sécurité en Rust."
+        ) Embedded software engineer at ScioTeq, in avionics. Before that, a PhD on network protocols and security in Rust.
+        .actions
+          a.button(href="assets/cv-thibaut-vandervelden-en.pdf" data-nl="Open mijn cv" data-fr="Voir mon CV") Open my CV
+          a(href="mailto:thibaut.vandervelden@hotmail.com" data-nl="Mail me" data-fr="M’écrire") Email me
 
-    if (themeToggle) {
-      themeToggle.addEventListener('change', () => {
-        applyTheme(themeToggle.checked ? 'dark' : 'light');
-      });
-    }
+      #work
+        +row('orange', ['Now', 'Nu', 'Actuellement'], 'ScioTeq', ['Since 2026', 'Sinds 2026', 'Depuis 2026'])
+          p(
+            data-nl="Ik ben embedded software engineer en werk in de luchtvaart."
+            data-fr="Je suis ingénieur logiciel embarqué dans l’avionique."
+          ) I am an embedded software engineer, working in avionics.
+          a(href="https://www.scioteq.com/" data-nl="Over ScioTeq" data-fr="À propos de ScioTeq") About ScioTeq
 
-    // If the user has not chosen a theme yet, follow OS changes
-    if (!localStorage.getItem('theme') && window.matchMedia) {
-      const mql = window.matchMedia('(prefers-color-scheme: dark)');
-      mql.addEventListener('change', (e) => applyTheme(e.matches ? 'dark' : 'light'));
-    }
+        +row('purple', ['Research', 'Onderzoek', 'Recherche'], ['PhD in Engineering Sciences', 'Doctoraat in de Ingenieurswetenschappen', 'Doctorat en Sciences de l’Ingénieur'], '2019–2025')
+          p(
+            data-nl="Aan de Vrije Universiteit Brussel werkte ik in Rust aan netwerkprotocollen en beveiliging voor kleine verbonden apparaten. Ik gaf ook les in programmeren, elektronica en wiskunde."
+            data-fr="À la Vrije Universiteit Brussel, j’ai travaillé en Rust sur les protocoles réseau et la sécurité de petits appareils connectés. J’ai aussi enseigné la programmation, l’électronique et les mathématiques."
+          ) At the Vrije Universiteit Brussel I worked on network protocols and security for small connected devices, in Rust. I also taught programming, electronics and mathematics.
+          a(href="#publications" data-nl="Bekijk mijn publicaties" data-fr="Voir mes publications") See my publications
+
+        +row('pink', 'Open source', 'smoltcp', ['Maintainer, inactive', 'Maintainer, inactief', 'Mainteneur, inactif'])
+          p(
+            data-nl="Een TCP/IP-stack in Rust voor embedded systemen. Ik ontwierp de IPv4-fragmentatie en -reassemblage, 6LoWPAN en verbeteringen aan IPv6. Ik ben nog altijd maintainer, maar op dit moment niet actief."
+            data-fr="Une pile TCP/IP en Rust pour systèmes embarqués. J’ai conçu la fragmentation et le réassemblage IPv4, 6LoWPAN et des améliorations d’IPv6. Je suis toujours mainteneur, mais pas actif en ce moment."
+          ) A TCP/IP stack in Rust for embedded systems. I designed IPv4 fragmentation and reassembly, 6LoWPAN, and IPv6 improvements. I am still a maintainer, but not active at the moment.
+          a(href="https://github.com/smoltcp-rs/smoltcp" data-nl="Bekijk de code" data-fr="Voir le code") See the code
+
+        +row('blue', ['Side projects', 'Eigen projecten', 'Projets perso'], 'dot15d4, cc2538-hal', ['Started by me', 'Door mij gestart', 'Lancés par moi'])
+          p
+            b dot15d4
+            |
+            |
+            span(data-nl="is een IEEE 802.15.4-linklaag in Rust." data-fr="est une couche liaison IEEE 802.15.4 en Rust.") is an IEEE 802.15.4 link layer in Rust.
+            |
+            |
+            b cc2538-hal
+            |
+            |
+            span(
+              data-nl="is een hardware-abstractielaag voor de draadloze chip TI CC2538. Ik ben met allebei begonnen."
+              data-fr="est une couche d’abstraction matérielle pour la puce sans fil TI CC2538. J’ai lancé les deux."
+            ) is a hardware abstraction layer for the TI CC2538 wireless chip. I started both.
+          a(href="https://github.com/dot15d4-rs/dot15d4" data-nl="Code van dot15d4" data-fr="Code de dot15d4") dot15d4 code
+          a(href="https://github.com/thvdveld/cc2538-hal" data-nl="Code van cc2538-hal" data-fr="Code de cc2538-hal") cc2538-hal code
+
+        +row('green', ['Contributions', 'Bijdragen', 'Contributions'], 'Clippy, Scapy, blurhash-rs', ['Small fixes', 'Kleine verbeteringen', 'Petites corrections'])
+          p
+            span(data-nl="Kleine verbeteringen en aanvullingen aan" data-fr="Petites corrections et ajouts dans") Small fixes and additions to
+            |
+            | #[a(href="https://github.com/rust-lang/rust-clippy") Clippy], #[a(href="https://github.com/secdev/scapy") Scapy], #[a(href="https://github.com/whisperfish/blurhash-rs") blurhash-rs], #[a(href="https://github.com/rust-embedded/svd2rust") svd2rust], #[a(href="https://github.com/lake-rs/lakers") lakers] #[span(data-nl="en" data-fr="et") and] #[a(href="https://github.com/whisperfish/rust-phonenumber") rust-phonenumber].
+            |
+            |
+            span(data-nl="In 2020 hielp ik ook mee aan het bedieningsscherm van een" data-fr="En 2020, j’ai aussi aidé à créer l’écran de commande d’un") In 2020, I also helped with the control screen of an
+            |
+            | #[a(href="https://github.com/beademingstoestel/OpenSource_ventilator_lungs" data-nl="opensourcebeademingstoestel" data-fr="respirateur open source") open-source ventilator].
+
+      section#publications
+        .timeline-head.wrap
+          h2#publications-title(data-nl="Publicaties" data-fr="Publications") Publications
+          div
+            button#earlier(type="button" aria-label="Earlier publications" data-nl-label="Eerdere publicaties" data-fr-label="Publications précédentes")
+              svg(viewBox="0 0 24 24" aria-hidden="true")
+                path(d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5")
+            button#later(type="button" aria-label="Later publications" data-nl-label="Latere publicaties" data-fr-label="Publications suivantes")
+              svg(viewBox="0 0 24 24" aria-hidden="true")
+                path(d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5")
+        .timeline(tabindex="0" role="region" aria-labelledby="publications-title")
+          .rail
+            each entry in publications
+              if entry.papers.length
+                section.year(aria-label=entry.year)
+                  h3: span= entry.year
+                  ol
+                    each paper in entry.papers
+                      li(class=[paper.colour, paper.lead && 'lead-paper'])
+                        h4: a(href=`https://doi.org/${paper.doi}` lang="en")= paper.title
+                        p.journal= paper.journal
+                        p!= authors(paper.authors)
+              else
+                .year.empty(aria-hidden="true")
+                  h3: span= entry.year
+
+      section#education
+        .wrap
+          .shelf
+            .shelf-head
+              h2(data-nl="Opleiding" data-fr="Formation") Education
+              p Vrije Universiteit Brussel
+            ol.theses
+              each thesis in theses
+                li(class=thesis.class)
+                  .book
+                    h3(lang="en")= thesis.title
+                    span Thibaut Vandervelden
+                  i
+                  .caption
+                    span.years= thesis.years
+                    span.pill
+                      +text(thesis.degree)
+                      |
+                      |
+                      +text(thesis.field).detail
+
+      section#skills
+        .wrap
+          h2(data-nl="Vaardigheden" data-fr="Compétences") Skills
+          .skills
+            each group in skills
+              div(class=group.colour)
+                h3&attributes(tr(group.title[1], group.title[2]))= group.title[0]
+                ul
+                  each skill in group.items
+                    li(class=[skill.size, skill.core && 'core'])
+                      +text(skill.name)
+                      if skill.detail
+                        |
+                        |
+                        +text(skill.detail).detail
+
+      section#contact
+        .wrap
+          h2(data-nl="Neem contact op" data-fr="Me contacter") Get in touch
+          a.mail(href="mailto:thibaut.vandervelden@hotmail.com") thibaut.vandervelden@hotmail.com
+          .links
+            a(href="https://github.com/thvdveld") GitHub
+            a(href="https://gitlab.com/thvdveld") GitLab
+            a(href="https://linkedin.com/in/thvdveld/") LinkedIn
+            a(href="https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl") Google Scholar
+            a(href="https://www.researchgate.net/profile/Thibaut-Vandervelden-2") ResearchGate
+
+    script(src="script.js")
