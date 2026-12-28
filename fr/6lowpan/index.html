@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>6LoWPAN en Rust : IPv6 sur de petites radios, dans smoltcp</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="Comment 6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9 et découpe les grands paquets, et ce que Thibaut Vandervelden a réalisé dans smoltcp.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/fr/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="6LoWPAN en Rust : IPv6 sur de petites radios, dans smoltcp">
     <meta property="og:description" content="Comment 6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9 et découpe les grands paquets, et ce que Thibaut Vandervelden a réalisé dans smoltcp.">
     <meta property="og:url" content="https://thvdveld.be/fr/6lowpan/">
     <meta property="og:locale" content="fr_BE">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/6lowpan-fr.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="Comment fonctionne 6LoWPAN">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/6lowpan/#article","url":"https://thvdveld.be/fr/6lowpan/","headline":"6LoWPAN en Rust : IPv6 sur de petites radios, dans smoltcp","description":"Comment 6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9 et découpe les grands paquets, et ce que Thibaut Vandervelden a réalisé dans smoltcp.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN","IPv6","IEEE 802.15.4","smoltcp","Rust"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/6lowpan/#article","url":"https://thvdveld.be/fr/6lowpan/","headline":"6LoWPAN en Rust : IPv6 sur de petites radios, dans smoltcp","description":"Comment 6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9 et découpe les grands paquets, et ce que Thibaut Vandervelden a réalisé dans smoltcp.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/6lowpan-fr.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN","IPv6","IEEE 802.15.4","smoltcp","Rust"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/fr/6lowpan/" aria-current="page"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
-            <li><a href="/fr/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
-            <li><a href="/fr/faster-ghc/"><b>Optimiser GHC</b><span>De la force brute à la table de hachage</span></a></li>
-            <li><a href="/fr/rpl/"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
-          </ul>
-        </details><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a>
-      </nav>
+      <nav><a href="/fr/#blog" aria-current="true">Blog</a><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Langue"><a href="/nl/6lowpan/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/6lowpan/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/6lowpan/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
         <button class="theme" type="button" aria-label="Version sombre">
@@ -71,9 +58,41 @@
       <div class="hero wrap">
         <h1>6LoWPAN : IPv6 dans de petites trames radio</h1>
         <p class="lead">Les radios IEEE 802.15.4, pour petits appareils sans fil, envoient en général au plus 127 octets à la fois. Les en-têtes IPv6 et UDP en prennent déjà 48. Pour smoltcp, une pile TCP/IP en Rust, j’ai écrit le code qui réduit ces en-têtes à 9 octets.</p>
+        <p class="minutes" data-words="{n} minutes de lecture"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">Dans cet article</p>
+          <ol>
+            <li><a href="#one-radio-frame-byte-by-byte">Une trame radio, octet par octet</a></li>
+            <li><a href="#the-same-message-twice">Le même message, deux fois</a></li>
+            <li><a href="#two-bytes-instead-of-forty">Deux octets au lieu de quarante</a></li>
+            <li><a href="#when-a-packet-does-not-fit">Quand un paquet ne tient pas</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#try-it-yourself">Essayez vous-même</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </nav>
+      </div>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">Dans cet article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#one-radio-frame-byte-by-byte">Une trame radio, octet par octet</a></li>
+            <li><a href="#the-same-message-twice">Le même message, deux fois</a></li>
+            <li><a href="#two-bytes-instead-of-forty">Deux octets au lieu de quarante</a></li>
+            <li><a href="#when-a-packet-does-not-fit">Quand un paquet ne tient pas</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#try-it-yourself">Essayez vous-même</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="encore {n} min"></p><i class="read" aria-hidden="true"></i>
       </div>
       <section class="wrap">
-        <h2>Une trame radio, octet par octet</h2>
+        <h2 id="one-radio-frame-byte-by-byte">Une trame radio, octet par octet</h2>
         <p>Chaque barre est une trame. La compression retire 40 octets aux en-têtes, et les données les reçoivent : 95 octets au lieu de 55. Survolez ou touchez une partie d’un dessin pour en savoir plus.</p>
         <svg class="drawing explained across" viewBox="0 0 1200 322" role="group" aria-label="Sans compression : 23 octets pour la radio, 41 pour IPv6, 8 pour UDP et 55 pour les données. Avec compression : 23, 2, 7 et 95.">
           <g data-part="radio" data-title="En-tête radio, 21 octets" data-tip="Contient les adresses radio de l’expéditeur et du destinataire, 8 octets chacune. 6LoWPAN ne le réduit pas, mais en tire les adresses IPv6." tabindex="0" role="img" aria-label="En-tête radio, 21 octets. Contient les adresses radio de l’expéditeur et du destinataire, 8 octets chacune. 6LoWPAN ne le réduit pas, mais en tire les adresses IPv6.">
@@ -196,7 +215,7 @@
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Le même message, deux fois</h2>
+          <h2 id="the-same-message-twice">Le même message, deux fois</h2>
           <p>Un capteur envoie la température à son voisin : <span class="code">{"temp":21.5}</span>.
             
 Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait passer la trame de 85 octets à 45.
@@ -254,7 +273,7 @@ Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Deux octets au lieu de quarante</h2>
+          <h2 id="two-bytes-instead-of-forty">Deux octets au lieu de quarante</h2>
           <p>Une grande partie d’un en-tête IPv6 est connue avant son arrivée. La version est toujours 6. La longueur se déduit de la trame radio. Entre voisins, même les adresses de 16 octets se déduisent des adresses radio.</p>
           <p>6LoWPAN omet donc tout cela et envoie 16 bits qui indiquent au destinataire comment reconstruire l’en-tête. Voici les bits de 7e 33 du message affiché plus haut.</p>
           <div class="header-drawing explained">
@@ -404,7 +423,7 @@ Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Quand un paquet ne tient pas</h2>
+          <h2 id="when-a-packet-does-not-fit">Quand un paquet ne tient pas</h2>
           <p>IPv6 attend de chaque réseau qu’il transporte des paquets de 1280 octets. C’est dix fois plus qu’une trame radio : 6LoWPAN les découpe donc en fragments, que le destinataire rassemble. Ici, smoltcp envoie 1000 octets de données en 11 trames.</p>
           <svg class="drawing explained across" viewBox="0 0 1200 304" role="group" aria-label="1000 octets de données, en 11 morceaux d’au plus 96 octets. Chacun voyage dans sa propre trame radio, avec ses en-têtes.">
             <g data-part="piece-0" data-title="Trame 1 sur 11, 124 octets" data-tip="Contient les octets 1 à 88 des données. Son en-tête de fragment (4 octets) donne la taille du paquet entier. Seule cette trame porte les en-têtes IPv6 (2) et UDP (7)." tabindex="0" role="img" aria-label="Trame 1 sur 11, 124 octets. Contient les octets 1 à 88 des données. Son en-tête de fragment (4 octets) donne la taille du paquet entier. Seule cette trame porte les en-têtes IPv6 (2) et UDP (7).">
@@ -624,15 +643,38 @@ Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Essayez vous-même</h2>
-          <p>smoltcp contient un exemple qui fait tourner 6LoWPAN sous Linux, avec des radios simulées.</p>
-          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs">Ouvrir l’exemple</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan">Lire le code 6LoWPAN</a><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a><a href="/fr/faster-ghc/">Optimiser un compresseur 6LoWPAN-GHC</a><a href="/fr/rpl/">Comment fonctionne RPL</a>
+          <h2 id="compress-it-yourself">À vous de compresser</h2>
+          <p>Voici de nouveau les en-têtes IPv6 et UDP du message, 48 octets. Pointez un champ pour voir ce que 6LoWPAN en fait, et cliquez pour le compresser.</p>
+          <div class="squeeze" data-words="{&quot;start&quot;:&quot;Pointez une partie pour voir ce qu’elle devient. Cliquez pour la compresser.&quot;,&quot;done&quot;:&quot;48 octets sont devenus 9. Pointez le résultat pour voir ce que signifie chaque partie.&quot;,&quot;empty&quot;:[&quot;Pas encore là&quot;,&quot;Ceci apparaît quand les parties marquées sont compressées.&quot;]}">
+            <div>
+              <p class="what">Le paquet</p>
+              <div class="bytes from"><span class="pink" data-group="0" data-title="Version, traffic class, flow label" data-text="Version 6, et le reste est à zéro. Pas envoyé avec la compression." aria-label="Version, traffic class, flow label"><i>60</i><i>00</i><i>00</i><i>00</i></span><span class="pink" data-group="0" data-title="Longueur : 21" data-text="8 octets d’en-tête UDP et 13 de message. Pas envoyé avec la compression." aria-label="Longueur : 21"><i>00</i><i>15</i></span><span class="pink" data-group="0" data-title="Next header : UDP" data-text="11 en hexadécimal vaut 17, le numéro d’UDP. Pas envoyé avec la compression." aria-label="Next header : UDP"><i>11</i></span><span class="pink" data-group="0" data-title="Hop limit : 64" data-text="Chaque routeur qui transmet le paquet la diminue de un. Pas envoyé avec la compression." aria-label="Hop limit : 64"><i>40</i></span><span class="pink" data-group="0" data-title="Adresse source : fe80::1" data-text="Se déduit de l’adresse radio de l’expéditeur, déjà présente dans la trame. Pas envoyé avec la compression." aria-label="Adresse source : fe80::1"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="pink" data-group="0" data-title="Adresse de destination : fe80::2" data-text="Se déduit de l’adresse radio du destinataire. Pas envoyé avec la compression." aria-label="Adresse de destination : fe80::2"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span><span class="blue" data-group="1" data-title="Port source : 40000" data-text="Où envoyer une réponse." aria-label="Port source : 40000"><i>9c</i><i>40</i></span><span class="blue" data-group="1" data-title="Port de destination : 40001" data-text="Le programme du destinataire qui reçoit le message." aria-label="Port de destination : 40001"><i>9c</i><i>41</i></span><span class="blue" data-group="1" data-title="Longueur : 21" data-text="Le même nombre que dans l’en-tête IPv6. Pas envoyé avec la compression." aria-label="Longueur : 21"><i>00</i><i>15</i></span><span class="blue" data-group="1" data-title="Somme de contrôle UDP" data-text="Couvre le message et les adresses IPv6 complètes. Elle est identique des deux côtés : le destinataire peut donc vérifier qu’il les a bien reconstruites." aria-label="Somme de contrôle UDP"><i>6d</i><i>a4</i></span>
+              </div>
+              <p class="what">Ce qui est envoyé</p>
+              <div class="bytes to"><span class="pink" data-out="0"><span data-piece="0 1 2 3 4 5" data-title="L’en-tête IPv6 compressé" data-text="Ces 16 bits disent au destinataire comment reconstruire les 40 octets de l’en-tête."><i>7e</i><i>33</i></span></span><span class="blue" data-out="1"><span data-piece="2" data-title="UDP compressé" data-text="Annonce un en-tête UDP compressé, avec les deux ports en entier."><i>f0</i></span><span data-piece="0" data-title="Port source : 40000" data-text="Où envoyer une réponse."><i>9c</i><i>40</i></span><span data-piece="1" data-title="Port de destination : 40001" data-text="Le programme du destinataire qui reçoit le message."><i>9c</i><i>41</i></span><span data-piece="3" data-title="Somme de contrôle UDP" data-text="Couvre le message et les adresses IPv6 complètes. Elle est identique des deux côtés : le destinataire peut donc vérifier qu’il les a bien reconstruites."><i>6d</i><i>a4</i></span></span>
+              </div>
+            </div>
+            <div class="result">
+              <p class="total"><b>9</b> octets</p>
+              <p class="told" aria-live="polite">48 octets deviennent 9.</p>
+              <div class="controls-row" hidden>
+                <button type="button">Tout compresser</button>
+                <button type="button">Recommencer</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
       <section class="ruled">
+        <div class="wrap">
+          <h2 id="try-it-yourself">Essayez vous-même</h2>
+          <p>smoltcp contient un exemple qui fait tourner 6LoWPAN sous Linux, avec des radios simulées.</p>
+          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs">Ouvrir l’exemple</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan">Lire le code 6LoWPAN</a></div>
+        </div>
+      </section>
+      <section class="ruled">
         <div class="wrap split">
-          <h2>Références</h2>
+          <h2 id="references">Références</h2>
           <ol class="references">
             <li><a href="https://www.rfc-editor.org/rfc/rfc4944" lang="en">Transmission of IPv6 Packets over IEEE 802.15.4 Networks</a><span>RFC 4944, 2007</span>
             </li>
@@ -647,6 +689,163 @@ Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait 
           </ol>
         </div>
       </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Vous avez trouvé une erreur ?</h2>
+          <p>Corrections, questions et autres avis sont les bienvenus.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Comment%20fonctionne%206LoWPAN" data-goatcounter-click="email-article">M’écrire</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Comment%20fonctionne%206LoWPAN">Ouvrir une issue sur GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>À lire ensuite</h2><a href="/fr/#blog">Tous les articles</a>
+          </div>
+          <ul class="posts">
+            <li class="orange">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="long" style="--i:0;--x:186px;--y:0px" x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:1;--x:159px;--y:0px" x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:2;--x:159px;--y:0px" x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:3;--x:132px;--y:0px" x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:4;--x:132px;--y:0px" x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:5;--x:240px;--y:-15px" x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:6;--x:240px;--y:-15px" x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:7;--x:213px;--y:-15px" x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:8;--x:213px;--y:-15px" x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:9;--x:186px;--y:-15px" x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:10;--x:186px;--y:-15px" x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:11;--x:159px;--y:-15px" x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:12;--x:159px;--y:-15px" x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:13;--x:159px;--y:-15px" x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:14;--x:132px;--y:-15px" x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:15;--x:267px;--y:-30px" x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:16;--x:240px;--y:-30px" x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:17;--x:240px;--y:-30px" x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:18;--x:213px;--y:-30px" x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:19;--x:78px;--y:-15px" x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:20;--x:186px;--y:-30px" x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:21;--x:186px;--y:-30px" x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:22;--x:159px;--y:-30px" x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:23;--x:159px;--y:-30px" x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:24;--x:132px;--y:-30px" x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:25;--x:267px;--y:-45px" x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:26;--x:267px;--y:-45px" x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:27;--x:240px;--y:-45px" x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:28;--x:105px;--y:-30px" x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:29;--x:78px;--y:-30px" x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:30;--x:213px;--y:-45px" x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:31;--x:186px;--y:-45px" x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:32;--x:186px;--y:-45px" x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:33;--x:159px;--y:-45px" x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:34;--x:159px;--y:-45px" x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:35;--x:267px;--y:-60px" x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:36;--x:267px;--y:-60px" x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:37;--x:240px;--y:-60px" x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:38;--x:105px;--y:-45px" x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:39;--x:105px;--y:-45px" x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:40;--x:213px;--y:-60px" x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:41;--x:213px;--y:-60px" x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:42;--x:186px;--y:-60px" x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:43;--x:186px;--y:-60px" x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:44;--x:159px;--y:-60px" x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:45;--x:294px;--y:-75px" x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:46;--x:267px;--y:-75px" x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:47;--x:132px;--y:-60px" x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:48;--x:105px;--y:-60px" x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:49;--x:105px;--y:-60px" x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="76" width="24" height="12" rx="2"></rect>
+                <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
+              </svg>
+              <h3><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a></h3>
+              <p>6LoWPAN laisse intact tout ce qui suit les en-têtes. GHC le raccourcit aussi.</p>
+            </li>
+            <li class="blue">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="light long" style="--i:0;--x:0px;--y:124px" x="2" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:1;--x:-26.6px;--y:124px" x="28.6" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:2;--x:-53.2px;--y:124px" x="55.2" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:3;--x:-79.80000000000001px;--y:124px" x="81.80000000000001" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:4;--x:-106.4px;--y:124px" x="108.4" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:5;--x:-133px;--y:124px" x="135" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:6;--x:-133px;--y:124px" x="161.60000000000002" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:7;--x:-159.60000000000002px;--y:124px" x="188.20000000000002" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:8;--x:-186.20000000000002px;--y:124px" x="214.8" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:9;--x:-212.8px;--y:124px" x="241.4" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:10;--x:-239.4px;--y:124px" x="268" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:11;--x:-266px;--y:124px" x="294.6" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:12;--x:0px;--y:97px" x="2" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:13;--x:-26.6px;--y:97px" x="28.6" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:14;--x:-53.2px;--y:97px" x="55.2" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:15;--x:-79.80000000000001px;--y:97px" x="81.80000000000001" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:16;--x:-106.4px;--y:97px" x="108.4" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:17;--x:-133px;--y:97px" x="135" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:18;--x:-133px;--y:97px" x="161.60000000000002" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:19;--x:-159.60000000000002px;--y:97px" x="188.20000000000002" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:20;--x:-186.20000000000002px;--y:97px" x="214.8" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:21;--x:-212.8px;--y:97px" x="241.4" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:22;--x:-239.4px;--y:97px" x="268" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:23;--x:-266px;--y:97px" x="294.6" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:24;--x:0px;--y:70px" x="2" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:25;--x:-26.6px;--y:70px" x="28.6" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:26;--x:-53.2px;--y:70px" x="55.2" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:27;--x:-79.80000000000001px;--y:70px" x="81.80000000000001" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:28;--x:-106.4px;--y:70px" x="108.4" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:29;--x:-133px;--y:70px" x="135" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:30;--x:-133px;--y:70px" x="161.60000000000002" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:31;--x:-159.60000000000002px;--y:70px" x="188.20000000000002" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:32;--x:-186.20000000000002px;--y:70px" x="214.8" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:33;--x:-212.8px;--y:70px" x="241.4" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:34;--x:-239.4px;--y:70px" x="268" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:35;--x:-266px;--y:70px" x="294.6" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:36;--x:0px;--y:43px" x="2" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:37;--x:-26.6px;--y:43px" x="28.6" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:38;--x:-53.2px;--y:43px" x="55.2" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:39;--x:-79.80000000000001px;--y:43px" x="81.80000000000001" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:40;--x:-106.4px;--y:43px" x="108.4" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:41;--x:-133px;--y:43px" x="135" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:42;--x:-133px;--y:43px" x="161.60000000000002" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:43;--x:-159.60000000000002px;--y:43px" x="188.20000000000002" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:44;--x:-186.20000000000002px;--y:43px" x="214.8" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:45;--x:-212.8px;--y:43px" x="241.4" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:46;--x:-239.4px;--y:43px" x="268" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:47;--x:-266px;--y:43px" x="294.6" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="short" x="2" y="126" width="22" height="20" rx="3"></rect>
+                <rect class="short" x="28.6" y="126" width="22" height="20" rx="3"></rect>
+              </svg>
+              <h3><a href="/fr/schc/">Comment fonctionne SCHC sur IEEE 802.15.4</a></h3>
+              <p>Les mêmes en-têtes, en 2 octets au lieu de 9.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
     </main>
     <script src="/script.js"></script>
     <script>
@@ -657,6 +856,8 @@ Voici chaque octet qui passe dans l’air, en hexadécimal. La compression fait 
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
     <script src="/tips.js"></script>
   </body>
 </html>

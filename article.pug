@@ -1,5 +1,5 @@
 //-
-  What the pages about 6LoWPAN, 6LoWPAN-GHC and RPL share.
+  What the pages about 6LoWPAN, 6LoWPAN-GHC, SCHC and RPL share.
 include common.pug
 
 -
@@ -19,6 +19,8 @@ include common.pug
     7400: ['6LoWPAN-GHC: Generic Header Compression for IPv6 over Low-Power Wireless Personal Area Networks (6LoWPANs)', 2014],
     8180: ['Minimal IPv6 over the TSCH Mode of IEEE 802.15.4e (6TiSCH) Configuration', 2017],
     8200: ['Internet Protocol, Version 6 (IPv6) Specification', 2017],
+    8724: ['SCHC: Generic Framework for Static Context Header Compression and Fragmentation', 2020],
+    8824: ['Static Context Header Compression (SCHC) for the Constrained Application Protocol (CoAP)', 2021],
   };
 
   // What a part tells when you point at it. Parts that share a key light up together.
@@ -38,7 +40,7 @@ include common.pug
     description,
     inLanguage: page,
     datePublished: topics.find(topic => path(page).endsWith(`/${topic[0]}/`))[4],
-    image: `${site}/assets/social.png`,
+    image: site + socialImage(path),
     author: { '@type': 'Person', '@id': me['@id'], name: 'Thibaut Vandervelden', url: `${site}/` },
     about,
   });
@@ -87,6 +89,70 @@ include common.pug
     let u = start;
     return sizes.map(size => { const from = u; u += size * scale; return [from, u - 2]; });
   };
+
+mixin heading(id)
+  h2(id=id)= sections.find(section => section[0] === id)[1]
+
+mixin sectionList
+  ol&attributes(attributes)
+    each section in sections
+      li: a(href=`#${section[0]}`)= section[1]
+
+//- In the introduction: the reading time, which sections.js fills in, and on a wide screen the sections
+mixin contents
+  p.minutes(data-words=t('{n} minutes to read', '{n} minuten lezen', '{n} minutes de lecture'))
+  nav.contents(aria-labelledby="contents-title")
+    p#contents-title= t('In this article', 'In dit artikel', 'Dans cet article')
+    +sectionList
+
+//- The bar that stays in view: which section this is, and how far the article is read. sections.js keeps it up to date.
+//- Without a script it is a plain list on a phone, and absent on a wide screen.
+mixin whereAmI
+  .where
+    details
+      summary
+        span.count(aria-hidden="true")
+        span.now= t('In this article', 'In dit artikel', 'Dans cet article')
+        svg(viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"): path(d="M5 9l7 7 7-7")
+      +sectionList
+    p.left(data-words=t('{n} min left', 'nog {n} min', 'encore {n} min'))
+    i.read(aria-hidden="true")
+
+//- A packet that you compress with clicks; squeeze.js moves the bytes. Each group is { colour, pieces, fields },
+//- and its short version appears when all its fields { colour, bytes, title, text } are done.
+//- A piece of the short version is { bytes, title, text, of }: of holds the numbers of the fields it stands for, or all of them.
+mixin squeeze(groups)
+  -
+    const from = groups.reduce((sum, group) => sum + group.fields.reduce((n, item) => n + item.bytes.length, 0), 0);
+    const to = groups.reduce((sum, group) => sum + group.pieces.reduce((n, piece) => n + piece.bytes.length, 0), 0);
+    const words = {
+      start: t('Point at a part to see what happens to it. Click to compress it.', 'Wijs een deel aan om te zien wat ermee gebeurt. Klik om het te comprimeren.', 'Pointez une partie pour voir ce qu’elle devient. Cliquez pour la compresser.'),
+      done: t(`${from} bytes became ${to}. Point at the result to see what each part means.`, `${from} bytes zijn er ${to} geworden. Wijs het resultaat aan om te zien wat elk deel betekent.`, `${from} octets sont devenus ${to}. Pointez le résultat pour voir ce que signifie chaque partie.`),
+      empty: [t('Not there yet', 'Nog niet klaar', 'Pas encore là'), t('This comes when the marked parts are compressed.', 'Dit komt er als de aangeduide delen gecomprimeerd zijn.', 'Ceci apparaît quand les parties marquées sont compressées.')],
+    };
+  .squeeze(data-words=JSON.stringify(words))
+    div
+      p.what= t('The packet', 'Het pakket', 'Le paquet')
+      .bytes.from
+        each group, g in groups
+          each item in group.fields
+            span(class=item.colour data-group=g data-title=item.title data-text=item.text aria-label=item.title)
+              each byte in item.bytes
+                i= byte
+      p.what= t('What is sent', 'Wat verstuurd wordt', 'Ce qui est envoyé')
+      .bytes.to
+        each group, g in groups
+          span(class=group.colour data-out=g)
+            each piece in group.pieces
+              span(data-piece=(piece.of || group.fields.map((item, i) => i)).join(' ') data-title=piece.title data-text=piece.text)
+                each byte in piece.bytes
+                  i= byte
+    .result
+      p.total #[b= to] #{bytes}
+      p.told(aria-live="polite")= t(`${from} bytes become ${to}.`, `${from} bytes worden er ${to}.`, `${from} octets deviennent ${to}.`)
+      .controls-row(hidden)
+        button(type="button")= t('Compress all', 'Alles comprimeren', 'Tout compresser')
+        button(type="button")= t('Start over', 'Opnieuw', 'Recommencer')
 
 mixin segment(down, colour, at, v, thick)
   rect(class=colour rx="3")&attributes(rect(down, at[0], v, at[1] - at[0], thick))
@@ -148,7 +214,7 @@ mixin thanks
 mixin references(list)
   section.ruled
     .wrap.split
-      h2= t('References', 'Referenties', 'Références')
+      +heading('references')
       ol.references
         each item in list
           li
@@ -159,10 +225,43 @@ mixin references(list)
               a(href=rfc(item) lang="en")= rfcs[item][0]
               span RFC #{item}, #{rfcs[item][1]}
 
-mixin others(name)
-  each topic in topics
-    if topic[0] !== name
-      a(href=`${home(page)}${topic[0]}/`)= topic[1]
+//- The result of a long article in a few sentences, right after the introduction
+mixin summary(lines)
+  section.wrap.summary
+    h2= t('In short', 'In het kort', 'En bref')
+    ul
+      each line in lines
+        li= line
+
+//- Where to respond. The block says something about this article in particular.
+mixin respond
+  - const subject = encodeURIComponent(topicOf(path)[1]);
+  section.ruled
+    .wrap
+      h2= t('Found a mistake?', 'Een fout gevonden?', 'Vous avez trouvé une erreur\u00a0?')
+      p
+        if block
+          block
+          = ' '
+        = t('Corrections, questions and other opinions are welcome.', 'Verbeteringen, vragen en andere meningen zijn welkom.', 'Corrections, questions et autres avis sont les bienvenus.')
+      .actions
+        a(href=`mailto:thibaut.vandervelden@hotmail.com?subject=${subject}` data-goatcounter-click="email-article")= t('Email me', 'Mail me', 'M’écrire')
+        a(href=`https://github.com/thvdveld/thvdveld.github.io/issues/new?title=${subject}`)= t('Open an issue on GitHub', 'Open een issue op GitHub', 'Ouvrir une issue sur GitHub')
+
+//- Two other articles, as [name, why to read it]
+mixin next(list)
+  section.ruled.next
+    .wrap
+      .blog-head
+        h2= t('Read next', 'Lees verder', 'À lire ensuite')
+        a(href=home(page) + '#blog')= t('All articles', 'Alle artikels', 'Tous les articles')
+      ul.posts
+        each item in list
+          - const topic = topics.find(topic => topic[0] === item[0]);
+          li(class=topic[6])
+            +cover(topic[0])
+            h3: a(href=`${home(page)}${topic[0]}/`)= topic[1]
+            p= item[1]
 
 //- The buttons of a drawing in steps. They appear when the script runs.
 mixin stepButtons

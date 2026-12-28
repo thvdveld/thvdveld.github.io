@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Thibaut Vandervelden</title>
+    <link>https://thvdveld.be/nl/</link>
+    <atom:link href="https://thvdveld.be/nl/feed.xml" rel="self" type="application/rss+xml"></atom:link>
+    <description>Hoe netwerkprotocollen voor kleine radio’s werken, en hoe ik ze in Rust schrijf.</description>
+    <language>nl</language>
+    <item>
+      <title>Hoe 6LoWPAN werkt</title>
+      <link>https://thvdveld.be/nl/6lowpan/</link>
+      <guid>https://thvdveld.be/nl/6lowpan/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>48 bytes aan headers worden er 9, zodat er meer data in een radioframe van 127 bytes past.</description>
+    </item>
+    <item>
+      <title>Hoe 6LoWPAN-GHC werkt</title>
+      <link>https://thvdveld.be/nl/6lowpan-ghc/</link>
+      <guid>https://thvdveld.be/nl/6lowpan-ghc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Het verkort ook wat 6LoWPAN ongemoeid laat. Ik heb gemeten wanneer dat energie bespaart.</description>
+    </item>
+    <item>
+      <title>Een 6LoWPAN-GHC-compressor optimaliseren</title>
+      <link>https://thvdveld.be/nl/faster-ghc/</link>
+      <guid>https://thvdveld.be/nl/faster-ghc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Vier wijzigingen aan een zoeklus in Rust brengen één pakket van 104.587 cycli naar 11.589.</description>
+    </item>
+    <item>
+      <title>Hoe SCHC werkt op IEEE 802.15.4</title>
+      <link>https://thvdveld.be/nl/schc/</link>
+      <guid>https://thvdveld.be/nl/schc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>48 bytes aan headers worden er 2, maar beide kanten moeten dezelfde regels bewaren.</description>
+    </item>
+    <item>
+      <title>Hoe RPL werkt</title>
+      <link>https://thvdveld.be/nl/rpl/</link>
+      <guid>https://thvdveld.be/nl/rpl/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Hoe elke kleine radio ontdekt welke buur haar pakketten moet doorgeven.</description>
+    </item>
+  </channel>
+</rss>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>6LoWPAN-GHC en Rust : Generic Header Compression</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="Comment Generic Header Compression (RFC 7400) réduit 50 octets à 27 avec quelques instructions, et quand cela économise de l’énergie.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/fr/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="6LoWPAN-GHC en Rust : Generic Header Compression">
     <meta property="og:description" content="Comment Generic Header Compression (RFC 7400) réduit 50 octets à 27 avec quelques instructions, et quand cela économise de l’énergie.">
     <meta property="og:url" content="https://thvdveld.be/fr/6lowpan-ghc/">
     <meta property="og:locale" content="fr_BE">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/6lowpan-ghc-fr.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="Comment fonctionne 6LoWPAN-GHC">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/6lowpan-ghc/#article","url":"https://thvdveld.be/fr/6lowpan-ghc/","headline":"6LoWPAN-GHC en Rust : Generic Header Compression","description":"Comment Generic Header Compression (RFC 7400) réduit 50 octets à 27 avec quelques instructions, et quand cela économise de l’énergie.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","6LoWPAN","RPL","Rust"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/6lowpan-ghc/#article","url":"https://thvdveld.be/fr/6lowpan-ghc/","headline":"6LoWPAN-GHC en Rust : Generic Header Compression","description":"Comment Generic Header Compression (RFC 7400) réduit 50 octets à 27 avec quelques instructions, et quand cela économise de l’énergie.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/6lowpan-ghc-fr.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","6LoWPAN","RPL","Rust"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
-            <li><a href="/fr/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
-            <li><a href="/fr/faster-ghc/"><b>Optimiser GHC</b><span>De la force brute à la table de hachage</span></a></li>
-            <li><a href="/fr/rpl/"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
-          </ul>
-        </details><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a>
-      </nav>
+      <nav><a href="/fr/#blog" aria-current="true">Blog</a><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Langue"><a href="/nl/6lowpan-ghc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/6lowpan-ghc/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/6lowpan-ghc/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
         <button class="theme" type="button" aria-label="Version sombre">
@@ -71,15 +58,59 @@
       <section class="hero wrap">
         <h1>6LoWPAN-GHC : raccourcir tous les paquets</h1>
         <p class="lead">Une petite radio doit envoyer le moins possible. 6LoWPAN raccourcit déjà les en-têtes IPv6 et UDP. Generic Header Compression (GHC) raccourcit aussi ce qui les suit. Avec Diana Deac, je l’ai développé en Rust, sur smoltcp, et j’ai mesuré quand il est rentable.</p>
+        <p class="minutes" data-words="{n} minutes de lecture"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">Dans cet article</p>
+          <ol>
+            <li><a href="#why-something-generic">Pourquoi une méthode générale ?</a></li>
+            <li><a href="#three-tricks">Trois astuces</a></li>
+            <li><a href="#a-real-packet">Un vrai paquet</a></li>
+            <li><a href="#does-compression-always-save-energy">Moins d’octets, toujours moins d’énergie ?</a></li>
+            <li><a href="#four-packets-two-radios">Quatre paquets, deux radios</a></li>
+            <li><a href="#what-does-this-mean-for-a-battery">Et pour une pile ?</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#try-your-own-bytes">Essayez vos propres octets</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </nav>
+      </section>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">Dans cet article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#why-something-generic">Pourquoi une méthode générale ?</a></li>
+            <li><a href="#three-tricks">Trois astuces</a></li>
+            <li><a href="#a-real-packet">Un vrai paquet</a></li>
+            <li><a href="#does-compression-always-save-energy">Moins d’octets, toujours moins d’énergie ?</a></li>
+            <li><a href="#four-packets-two-radios">Quatre paquets, deux radios</a></li>
+            <li><a href="#what-does-this-mean-for-a-battery">Et pour une pile ?</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#try-your-own-bytes">Essayez vos propres octets</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="encore {n} min"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>En bref</h2>
+        <ul>
+          <li>L’exemple du RFC 7400 passe de 50 octets à 27.</li>
+          <li>Plus court ne veut pas toujours dire moins d’énergie. Dans notre article, GHC coûtait pour un DIO 26 % d’énergie en plus sur une radio rapide, et 22 % en moins sur une radio lente.</li>
+          <li>Avec mon compresseur le plus rapide à ce jour, j’estime qu’il économise aussi environ 13 % sur la radio rapide.</li>
+        </ul>
       </section>
       <section class="wrap">
-        <h2>Pourquoi une méthode générale ?</h2>
+        <h2 id="why-something-generic">Pourquoi une méthode générale ?</h2>
         <p>6LoWPAN connaît chaque champ d’un en-tête IPv6, et sait donc ce qu’il peut omettre. Pour ce qui suit les en-têtes, il n’a pas de telles règles, et les écrire pour chaque protocole n’aurait pas de fin.</p>
         <p>GHC n’a pas besoin de connaître le protocole. Il regarde seulement les octets, et utilise trois astuces qui marchent pour presque tous les paquets.</p>
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Trois astuces</h2>
+          <h2 id="three-tricks">Trois astuces</h2>
           <p>Chaque astuce met un code dans le paquet, ici avec un bord foncé. Le standard dit ce que chaque code signifie : le destinataire peut donc tout reconstituer.</p>
           <ol class="tricks">
             <li class="blue">
@@ -123,7 +154,7 @@
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Un vrai paquet</h2>
+          <h2 id="a-real-packet">Un vrai paquet</h2>
           <p>Voici un message du protocole de routage
             <a href="/fr/rpl/">RPL</a>, l’exemple du
             <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>. Les astuces le font passer de 50 octets à 27.
@@ -355,7 +386,7 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Moins d’octets, toujours moins d’énergie ?</h2>
+          <h2 id="does-compression-always-save-energy">Moins d’octets, toujours moins d’énergie ?</h2>
           <p>Pas toujours. Envoyer moins d’octets économise de l’énergie, mais l’expéditeur doit d’abord chercher les zéros et les répétitions dans le paquet, et cela en coûte aussi.</p>
           <p>Une radio rapide envoie le paquet en un instant : il y a peu à économiser, et la recherche doit être rapide. Une radio lente met 25 fois plus de temps, et même une recherche lente en vaut alors la peine.</p>
           <dl class="verdicts">
@@ -441,7 +472,7 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Quatre paquets, deux radios</h2>
+          <h2 id="four-packets-two-radios">Quatre paquets, deux radios</h2>
           <p>Nous avons compressé les quatre paquets de contrôle de RPL. Ils contiennent des adresses et beaucoup de zéros, et se réduisent donc bien. Les données ordinaires se réduisent en général moins.</p>
           <ul class="legend">
             <li class="grey"><i></i> article</li>
@@ -500,7 +531,7 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Et pour une pile ?</h2>
+          <h2 id="what-does-this-mean-for-a-battery">Et pour une pile ?</h2>
           <p>Supposons qu’un nœud fonctionne sur une pile bouton. Pour économiser l’énergie, il dort et ne se réveille qu’à des moments convenus pour écouter. GHC rend l’envoi moins cher, mais pas l’écoute.</p>
           <ul class="legend">
             <li class="grey"><i></i> dormir</li>
@@ -578,15 +609,87 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>En savoir plus</h2>
-          <p>L’article contient toutes les mesures. Le code est public, mais ne fait pas partie de la version officielle de smoltcp.</p>
-          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lire l’article</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Voir le code</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/faster-ghc/">Optimiser un compresseur 6LoWPAN-GHC</a><a href="/fr/rpl/">Comment fonctionne RPL</a>
+          <h2 id="compress-it-yourself">À vous de compresser</h2>
+          <p>Voici de nouveau le paquet de 50 octets, cette fois du côté de l’expéditeur. Pointez une partie pour voir quelle astuce convient, et cliquez pour l’utiliser.</p>
+          <div class="squeeze" data-words="{&quot;start&quot;:&quot;Pointez une partie pour voir ce qu’elle devient. Cliquez pour la compresser.&quot;,&quot;done&quot;:&quot;50 octets sont devenus 27. Pointez le résultat pour voir ce que signifie chaque partie.&quot;,&quot;empty&quot;:[&quot;Pas encore là&quot;,&quot;Ceci apparaît quand les parties marquées sont compressées.&quot;]}">
+            <div>
+              <p class="what">Le paquet</p>
+              <div class="bytes from"><span class="green" data-group="0" data-title="12 octets inédits" data-text="Rien à gagner ici. Ils sont copiés, après un code qui dit combien ils sont : 13 octets." aria-label="12 octets inédits"><i>9b</i><i>02</i><i>58</i><i>7d</i><i>01</i><i>80</i><i>00</i><i>f1</i><i>05</i><i>12</i><i>00</i><i>80</i></span><span class="pink" data-group="1" data-title="L’adresse de l’expéditeur" data-text="Le destinataire l’a déjà, grâce à l’en-tête IPv6. Deux octets disent où la trouver." aria-label="L’adresse de l’expéditeur"><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>ff</i><i>fe</i><i>00</i><i>33</i><i>44</i></span><span class="green" data-group="2" data-title="8 octets inédits" data-text="Copiés de nouveau, avec un octet devant." aria-label="8 octets inédits"><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i></span><span class="blue" data-group="3" data-title="9 zéros" data-text="Un seul octet suffit pour toute la série." aria-label="9 zéros"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="pink" data-group="4" data-title="La fin de l’adresse du destinataire" data-text="Le destinataire connaît sa propre adresse. Deux octets renvoient à ces cinq-là." aria-label="La fin de l’adresse du destinataire"><i>ff</i><i>fe</i><i>00</i><i>11</i><i>22</i></span>
+              </div>
+              <p class="what">Ce qui est envoyé</p>
+              <div class="bytes to"><span class="green" data-out="0"><span data-piece="0" data-title="Copier 12 octets" data-text="Les nombres sont hexadécimaux, et 0c y vaut 12. Les 12 octets après le code vont donc dans le paquet."><i>0c</i><i>9b</i><i>02</i><i>58</i><i>7d</i><i>01</i><i>80</i><i>00</i><i>f1</i><i>05</i><i>12</i><i>00</i><i>80</i></span></span><span class="pink" data-out="1"><span data-piece="0" data-title="Répéter 16 octets" data-text="Reculer de 60 octets et en prendre 16. C’est l’adresse de l’expéditeur, que le destinataire avait déjà."><i>b5</i><i>f4</i></span></span><span class="green" data-out="2"><span data-piece="0" data-title="Copier 8 octets" data-text="Les 8 octets après le code sont de nouveau inédits."><i>08</i><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i></span></span><span class="blue" data-out="3"><span data-piece="0" data-title="Écrire 9 zéros" data-text="Le dernier chiffre de 87 plus 2 : 7 + 2 = 9."><i>87</i></span></span><span class="pink" data-out="4"><span data-piece="0" data-title="Répéter 5 octets" data-text="Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le paquet est complet."><i>a7</i><i>dd</i></span></span>
+              </div>
+            </div>
+            <div class="result">
+              <p class="total"><b>27</b> octets</p>
+              <p class="told" aria-live="polite">50 octets deviennent 27.</p>
+              <div class="controls-row" hidden>
+                <button type="button">Tout compresser</button>
+                <button type="button">Recommencer</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
       <section class="ruled">
+        <div class="wrap">
+          <h2 id="try-your-own-bytes">Essayez vos propres octets</h2>
+          <p>Choisissez un exemple, ou tapez votre propre paquet. L’outil fait les mêmes choix que mon compresseur en Rust : pour 6 043 paquets de test, les deux ont donné exactement les mêmes octets. Ce que vous tapez reste dans votre navigateur.</p>
+          <noscript>
+            <p>Cet outil nécessite JavaScript.</p>
+          </noscript>
+          <div class="lab explained" hidden data-lab="{&quot;words&quot;:{&quot;shorter&quot;:&quot;{from} octets deviennent {to}. C’est {percent} % de moins.&quot;,&quot;longer&quot;:&quot;{from} octets deviennent {to}. GHC allonge ces données : mieux vaut les envoyer telles quelles.&quot;,&quot;single&quot;:&quot;1 octet devient 2. GHC allonge ces données : mieux vaut les envoyer telles quelles.&quot;,&quot;equal&quot;:&quot;{from} octets restent {to}. GHC ne gagne rien ici.&quot;,&quot;empty&quot;:&quot;Tapez quelques octets pour commencer.&quot;,&quot;hex&quot;:&quot;Utilisez seulement les chiffres 0 à 9 et les lettres a à f, ou choisissez « Texte ».&quot;,&quot;half&quot;:&quot;Le dernier octet est incomplet : chaque octet a deux chiffres.&quot;,&quot;long&quot;:&quot;Cet outil accepte au plus 512 octets.&quot;,&quot;address&quot;:&quot;Ce n’est pas une adresse IPv6. Essayez fe80::1.&quot;,&quot;copy&quot;:&quot;Copier {n} octets&quot;,&quot;copyOne&quot;:&quot;Copier 1 octet&quot;,&quot;repeat&quot;:&quot;Répéter {n} octets&quot;,&quot;zeros&quot;:&quot;Écrire {n} zéros&quot;,&quot;copyText&quot;:&quot;Rien à gagner ici. Envoyé tel quel, après un octet qui donne le nombre.&quot;,&quot;zerosText&quot;:&quot;Un seul octet suffit pour toute la série.&quot;,&quot;repeatText&quot;:&quot;Ils commencent {distance} octets plus tôt, dans {place}.&quot;,&quot;places&quot;:{&quot;sender&quot;:&quot;l’adresse de l’expéditeur&quot;,&quot;receiver&quot;:&quot;l’adresse du destinataire&quot;,&quot;fixed&quot;:&quot;les 16 octets fixes du RFC 7400&quot;,&quot;packet&quot;:&quot;le paquet même&quot;}},&quot;examples&quot;:[[&quot;hex&quot;,&quot;9b 02 58 7d 01 80 00 f1 05 12 00 80 20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 33 44 06 14 00 80 f1 00 fe 80 00 00 00 00 00 00 00 00 00 ff fe 00 11 22&quot;,&quot;2002:db8::ff:fe00:3344&quot;,&quot;2002:db8::ff:fe00:1122&quot;],[&quot;hex&quot;,&quot;87 00 a7 68 00 00 00 00 fe 80 00 00 00 00 00 00 02 1c da ff fe 00 30 23 01 01 3b d3 00 00 00 00 1f 02 00 00 00 00 00 06 00 1c da ff fe 00 20 24&quot;,&quot;2002:db8::ff:fe00:3bd3&quot;,&quot;fe80::21c:daff:fe00:3023&quot;],[&quot;text&quot;,&quot;{\&quot;temp\&quot;:21.5,\&quot;temp_min\&quot;:19.0,\&quot;temp_max\&quot;:23.5}&quot;,&quot;fe80::1&quot;,&quot;fe80::2&quot;],[&quot;hex&quot;,&quot;3f a9 c4 1e 77 d2 58 0b e6 91 4a bd 23 f8 6c 05 9e d1 37 82 c9 5b f4 16&quot;,&quot;fe80::1&quot;,&quot;fe80::2&quot;]]}">
+            <div class="inputs">
+              <label><span>Exemple</span>
+                <select name="example" autocomplete="off">
+                  <option value="0">Message RPL (DAO)</option>
+                  <option value="1">Recherche d’un voisin (NDP)</option>
+                  <option value="2">Une mesure, en texte</option>
+                  <option value="3">Octets aléatoires, comme des données chiffrées</option>
+                  <option value="own">Mes propres octets</option>
+                </select>
+              </label>
+              <label><span>Écrit en</span>
+                <select name="format" autocomplete="off">
+                  <option value="hex">Hexadécimal</option>
+                  <option value="text">Texte</option>
+                </select>
+              </label>
+              <label><span>Adresse de l’expéditeur</span>
+                <input name="sender" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+              </label>
+              <label><span>Adresse du destinataire</span>
+                <input name="receiver" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+              </label>
+              <label class="long"><span>Ce qui suit les en-têtes</span>
+                <textarea name="data" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+              </label>
+            </div>
+            <p class="told" aria-live="polite"></p>
+            <div class="result">
+              <p class="what">Le paquet</p>
+              <div class="bytes"></div>
+              <p class="what">Ce qui est envoyé</p>
+              <div class="bytes"></div>
+              <ul class="legend">
+                <li class="green"><i></i> copié</li>
+                <li class="pink"><i></i> répété</li>
+                <li class="blue"><i></i> zéros</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>En savoir plus</h2>
+          <p>L’article contient toutes les mesures. Le code est public, mais ne fait pas partie de la version officielle de smoltcp.</p>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Lire l’article</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">Voir le code</a></div>
+        </div>
+      </section>
+      <section class="ruled">
         <div class="wrap split">
-          <h2>Références</h2>
+          <h2 id="references">Références</h2>
           <ol class="references">
             <li><a href="https://doi.org/10.3390/s24010073" lang="en">Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network</a><span>T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024</span>
             </li>
@@ -603,6 +706,51 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
           </ol>
         </div>
       </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Vous avez trouvé une erreur ?</h2>
+          <p>Corrections, questions et autres avis sont les bienvenus.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Comment%20fonctionne%206LoWPAN-GHC" data-goatcounter-click="email-article">M’écrire</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Comment%20fonctionne%206LoWPAN-GHC">Ouvrir une issue sur GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>À lire ensuite</h2><a href="/fr/#blog">Tous les articles</a>
+          </div>
+          <ul class="posts">
+            <li class="green">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="light" style="--grow:1.00;--i:0" x="2" y="2" width="316" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:3.89;--i:4" x="2" y="27" width="81.20336179448688" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:4.47;--i:8" x="2" y="52" width="70.74324724870203" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:5.73;--i:12" x="2" y="77" width="55.119546406341136" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:6.17;--i:16" x="2" y="102" width="51.21588725176169" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:9.02;--i:20" x="2" y="127" width="35.015097478654134" height="19" rx="3"></rect>
+              </svg>
+              <h3><a href="/fr/faster-ghc/">Optimiser un compresseur 6LoWPAN-GHC</a></h3>
+              <p>Le compresseur de l’article était lent. Ces quatre idées l’ont rendu neuf fois plus rapide.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/fr/rpl/">Comment fonctionne RPL</a></h3>
+              <p>Les paquets de cet article sont des messages RPL. Voici à quoi ils servent aux radios.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
     </main>
     <script src="/script.js"></script>
     <script>
@@ -613,7 +761,10 @@ Reculer de 66 octets et en prendre 5 : la fin de l’adresse du destinataire. Le
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
     <script src="/tips.js"></script>
+    <script src="/ghc.js"></script>
     <script src="/steps.js"></script>
   </body>
 </html>

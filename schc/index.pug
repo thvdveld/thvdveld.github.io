@@ -1,0 +1,423 @@
+//-
+  The page about SCHC over IEEE 802.15.4: /schc/, /nl/schc/ and /fr/schc/.
+
+  The message is the one on the page about 6LoWPAN, where smoltcp made the 6LoWPAN frame. The SCHC frames are calculated
+  from RFC 8724 and draft-ietf-6lo-schc-15dot4-15 (November 2026), with rules made up for this page:
+  RuleIDs of 8 bits, one SCHC instance (so no control header), one hop, the sender as Dev and the receiver as App.
+  Check the draft again when it becomes an RFC: the dispatch value 0x44 is not confirmed yet.
+include ../article.pug
+
+-
+  const path = lang => `${home(lang)}schc/`;
+  const draft = 'https://datatracker.ietf.org/doc/html/draft-ietf-6lo-schc-15dot4-15';
+  const title = t(
+    'SCHC over IEEE 802.15.4: 48 bytes of headers in 2',
+    'SCHC over IEEE 802.15.4: 48 bytes aan headers in 2',
+    'SCHC sur IEEE 802.15.4\u00a0: 48 octets d’en-têtes en 2'
+  );
+  const description = t(
+    'How SCHC (RFC 8724) replaces IPv6 and UDP headers by the number of a rule, how an IETF draft brings it to IEEE 802.15.4, and what it costs.',
+    'Hoe SCHC (RFC 8724) IPv6- en UDP-headers vervangt door het nummer van een regel, hoe een IETF-draft het naar IEEE 802.15.4 brengt, en wat het kost.',
+    'Comment SCHC (RFC 8724) remplace les en-têtes IPv6 et UDP par le numéro d’une règle, comment un draft de l’IETF l’amène sur IEEE 802.15.4, et à quel prix.'
+  );
+  const structuredData = article(path, title, description, ['SCHC', 'RFC 8724', '6LoWPAN', 'IPv6', 'IEEE 802.15.4']);
+
+  // Values from a packet, in the font of the bytes: addresses, ports, and what stands between backticks
+  const mono = text => text.replace(/`([^`]+)`|fe80::\/64|\b(?:4\d{4}|5683)\b/g, (all, inside) => `<code class="value">${inside || all}</code>`);
+  const split = text => text.split(' ').filter(Boolean);
+  // [key, with 6LoWPAN, with SCHC, title, text]
+  const field = (key, before, after, title, text) => ({ key, before: split(before), after: split(after), title, text });
+  const known = t('With SCHC, the rule holds it.', 'Bij SCHC staat dit in de regel.', 'Avec SCHC, la règle le contient.');
+  const message = [
+    { name: t('Radio header', 'Radioheader', 'En-tête radio'), colour: 'radio', fields: [
+      field('radio', '41 cc b3 ef be 02 00 00 00 00 00 00 02 01 00 00 00 00 00 00 02', '41 cc b3 ef be 02 00 00 00 00 00 00 02 01 00 00 00 00 00 00 02', t('Radio header, 21 bytes', 'Radioheader, 21 bytes', 'En-tête radio, 21 octets'), t('The same in both. It holds the radio addresses, and the IPv6 addresses are built from them.', 'In beide gelijk. Hij bevat de radioadressen, en daaruit worden de IPv6-adressen opgebouwd.', 'Identique des deux côtés. Il contient les adresses radio, à partir desquelles les adresses IPv6 sont construites.')),
+    ] },
+    { name: t('IPv6 and UDP headers', 'IPv6- en UDP-headers', 'En-têtes IPv6 et UDP'), colour: 'pink', fields: [
+      field('rule ip', '7e 33', '', t('The compressed IPv6 header', 'De gecomprimeerde IPv6-header', 'L’en-tête IPv6 compressé'), t('16 bits that say how to rebuild the 40 bytes.', '16 bits die zeggen hoe de 40 bytes weer worden opgebouwd.', '16 bits qui disent comment reconstruire les 40 octets.') + ' ' + known),
+      field('rule nhc', 'f0', '', t('Compressed UDP', 'Gecomprimeerde UDP', 'UDP compressé'), t('Says that UDP follows, with both ports in full.', 'Zegt dat UDP volgt, met beide poorten voluit.', 'Annonce UDP, avec les deux ports en entier.') + ' ' + known),
+      field('rule sport', '9c 40', '', t('Source port: 40000', 'Bronpoort: 40000', 'Port source\u00a0: 40000'), known),
+      field('rule dport', '9c 41', '', t('Destination port: 40001', 'Doelpoort: 40001', 'Port de destination\u00a0: 40001'), known),
+      field('rule usum', '6d a4', '', t('UDP checksum', 'UDP-checksum', 'Somme de contrôle UDP'), t('With SCHC, the receiver calculates it again.', 'Bij SCHC berekent de ontvanger hem opnieuw.', 'Avec SCHC, le destinataire la recalcule.')),
+      field('dispatch', '', '44', t('SCHC dispatch', 'SCHC-dispatch', 'Dispatch SCHC'), t('Says that a packet compressed with SCHC follows. 6LoWPAN packets start with another value, so both can share a network.', 'Zegt dat er een pakket volgt dat met SCHC gecomprimeerd is. 6LoWPAN-pakketten beginnen met een andere waarde, dus kunnen beide op één netwerk.', 'Annonce un paquet compressé avec SCHC. Les paquets 6LoWPAN commencent par une autre valeur\u00a0: les deux peuvent donc partager un réseau.')),
+      field('rule', '', '01', t('RuleID: 1', 'RuleID: 1', 'RuleID\u00a0: 1'), t('The number of the rule. The receiver looks it up and finds everything the 9 bytes of 6LoWPAN say.', 'Het nummer van de regel. De ontvanger zoekt hem op en vindt alles wat de 9 bytes van 6LoWPAN zeggen.', 'Le numéro de la règle. Le destinataire la consulte et y trouve tout ce que disent les 9 octets de 6LoWPAN.')),
+    ] },
+    { name: t('Message', 'Boodschap', 'Message'), colour: 'green', text: '{"temp":21.5}', fields: [
+      field('data', '7b 22 74 65 6d 70 22 3a 32 31 2e 35 7d', '7b 22 74 65 6d 70 22 3a 32 31 2e 35 7d', t('The message, 13 bytes', 'De boodschap, 13 bytes', 'Le message, 13 octets'), t('Neither of them touches it.', 'Geen van beide raakt hem aan.', 'Aucun des deux n’y touche.')),
+    ] },
+    { name: t('Radio checksum', 'Radiochecksum', 'Somme de contrôle radio'), colour: 'radio', fields: [
+      field('check', '0b 7d', '13 12', t('Radio checksum', 'Radiochecksum', 'Somme de contrôle radio'), t('Calculated over the whole frame. The frames differ, so the checksums do too.', 'Berekend over het hele frame. De frames verschillen, dus de checksums ook.', 'Calculée sur toute la trame. Les trames diffèrent, donc les sommes aussi.')),
+    ] },
+  ];
+  const count = (group, side) => group.fields.reduce((sum, item) => sum + item[side].length, 0);
+
+  // Rule 1, grouped by where the receiver gets the bytes. A line is [key, field, value in the rule, check, why]
+  const places = [
+    { colour: 'pink', size: 26, name: t('in the rule', 'in de regel', 'dans la règle'), actions: ['not-sent'], how: t('The receiver copies them from its own rule 1.', 'De ontvanger neemt ze over uit zijn eigen regel 1.', 'Le destinataire les copie de sa propre règle 1.'), lines: [
+      ['ver', t('Version', 'Versie', 'Version'), '`6`', 'ignore', t('Always 6 in IPv6, so there is nothing to check.', 'Altijd 6 bij IPv6, dus valt er niets te controleren.', 'Toujours 6 en IPv6\u00a0: il n’y a rien à vérifier.')],
+      ['tc', 'Traffic class, flow label', '`0`', 'equal', t('This sensor leaves both at 0.', 'Deze sensor laat beide op 0.', 'Ce capteur laisse les deux à 0.')],
+      ['next', 'Next header', t('`17`, for UDP', '`17`, voor UDP', '`17`, pour UDP'), 'equal', t('A packet that carries something other than UDP does not fit this rule.', 'Een pakket met iets anders dan UDP past niet bij deze regel.', 'Un paquet qui transporte autre chose qu’UDP ne correspond pas à cette règle.')],
+      ['hop', 'Hop limit', '`64`', 'equal', t('The value the sensor starts with. The message goes to a neighbour, so no router lowers it.', 'De waarde waarmee de sensor begint. De boodschap gaat naar een buur, dus verlaagt geen router ze.', 'La valeur de départ du capteur. Le message va chez un voisin, donc aucun routeur ne la diminue.')],
+      ['prefix', t('First half of both addresses', 'Eerste helft van beide adressen', 'Première moitié des deux adresses'), 'fe80::/64', 'equal', t('The prefix of link-local addresses, which only work between neighbours.', 'De prefix van link-local adressen, die alleen tussen buren werken.', 'Le préfixe des adresses link-local, qui ne servent qu’entre voisins.')],
+      ['sport', t('Source port', 'Bronpoort', 'Port source'), '40000', 'equal', t('The two bytes 9c 40.', 'De twee bytes 9c 40.', 'Les deux octets 9c 40.')],
+      ['dport', t('Destination port', 'Doelpoort', 'Port de destination'), '40001', 'equal', t('The two bytes 9c 41.', 'De twee bytes 9c 41.', 'Les deux octets 9c 41.')],
+    ] },
+    { colour: 'blue', size: 16, name: t('from the radio header', 'uit de radioheader', 'tirés de l’en-tête radio'), actions: ['DevIID', 'AppIID'], how: t('The receiver builds them from the radio addresses, which are in every frame anyway.', 'De ontvanger bouwt ze op uit de radioadressen, die toch al in elk frame staan.', 'Le destinataire les construit à partir des adresses radio, déjà présentes dans chaque trame.'), lines: [
+      ['iid', t('Second half of both addresses', 'Tweede helft van beide adressen', 'Seconde moitié des deux adresses'), '', 'ignore', t('One half comes from the radio address of the sender, the other from that of the receiver.', 'De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger.', 'Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire.')],
+    ] },
+    { colour: 'green', size: 6, name: t('calculated', 'berekend', 'calculés'), actions: ['compute-*'], how: t('The receiver works them out from the rest of the packet.', 'De ontvanger leidt ze af uit de rest van het pakket.', 'Le destinataire les déduit du reste du paquet.'), lines: [
+      ['length', t('Lengths, in IPv6 and UDP', 'Lengtes, in IPv6 en UDP', 'Longueurs, dans IPv6 et UDP'), '', 'ignore', t('Both are 21 here: 8 bytes of UDP header and 13 of message.', 'Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap.', 'Les deux valent ici 21\u00a0: 8 octets d’en-tête UDP et 13 de message.')],
+      ['sum', t('UDP checksum', 'UDP-checksum', 'Somme de contrôle UDP'), '', 'ignore', t('Calculated last, when all other fields are back.', 'Als laatste berekend, als alle andere velden er weer zijn.', 'Calculée en dernier, quand tous les autres champs sont rétablis.')],
+    ] },
+  ];
+  const lineOf = key => places.reduce((all, place) => all.concat(place.lines), []).find(line => line[0] === key);
+  // The 48 bytes, 8 on a row: [header, size, parts as [key, colour, bytes]]
+  const headers = [
+    ['IPv6', 40, [['ver', 'pink', '60'], ['tc', 'pink', '00 00 00'], ['length', 'green', '00 15'], ['next', 'pink', '11'], ['hop', 'pink', '40'], ['prefix', 'pink', 'fe 80 00 00 00 00 00 00'], ['iid', 'blue', '00 00 00 00 00 00 00 01'], ['prefix', 'pink', 'fe 80 00 00 00 00 00 00'], ['iid', 'blue', '00 00 00 00 00 00 00 02']]],
+    ['UDP', 8, [['sport', 'pink', '9c 40'], ['dport', 'pink', '9c 41'], ['length', 'green', '00 15'], ['sum', 'green', '6d a4']]],
+  ];
+
+  // The same message to three ports: [port, title, bytes as [colour, bytes], text]
+  const ports = [
+    [40001, [['blue', '44'], ['pink', '01']], t('Rule 1 fits exactly, so 2 bytes are enough.', 'Regel 1 past precies, dus 2 bytes volstaan.', 'La règle 1 convient exactement, donc 2 octets suffisent.')],
+    [40005, [['blue', '44'], ['pink', '02'], ['orange', '05']], t('Rule 2 accepts all ports from 40000 to 40015, on both sides. The last 4 bits of each port are sent, here `0` and `5`, which makes 3 bytes.', 'Regel 2 aanvaardt alle poorten van 40000 tot 40015, aan beide kanten. De laatste 4 bits van elke poort worden verstuurd, hier `0` en `5`. Dat maakt 3 bytes.', 'La règle 2 accepte tous les ports de 40000 à 40015, des deux côtés. Les 4 derniers bits de chaque port sont envoyés, ici `0` et `5`, ce qui fait 3 octets.')],
+    [5683, [['blue', '44'], ['pink', '00'], ['green', '60 00 00 00 00 15 11 40 fe 80 00 00 00 00 00 00 00 00 00 00 00 00 00 01 fe 80 00 00 00 00 00 00 00 00 00 00 00 00 00 02 9c 40 16 33 00 15 f3 b2']], t('No rule fits. One number, here `0`, is kept for that case. All 48 bytes follow it, so the headers take 50.', 'Geen enkele regel past. Eén nummer, hier `0`, is daarvoor voorbehouden. Alle 48 bytes volgen erop, dus de headers nemen er 50 in.', 'Aucune règle ne convient. Un numéro, ici `0`, est réservé à ce cas. Les 48 octets le suivent, donc les en-têtes en prennent 50.')],
+  ];
+
+  // Three ways to get a packet past a router. A packet is a list of [text, what it is]; the router reads the part 'read'.
+  const inRule = [t('rule 3', 'regel 3', 'règle 3'), 'number'];
+  const content = [t('message', 'boodschap', 'message'), 'content'];
+  const readRule = [inRule[0], 'read'];
+  const ways = [
+    { title: t('The router knows the rule', 'De router kent de regel', 'Le routeur connaît la règle'), name: 'Straightforward Route-Over (SRO)',
+      packets: [['', [readRule, content]]],
+      text: t('The router stores rule 3 too, and finds C in it. Nothing is added to the packet, but every router has to store all the rules of the network.', 'De router bewaart regel 3 ook, en vindt C daarin. Er komt niets bij het pakket, maar elke router moet alle regels van het netwerk bewaren.', 'Le routeur garde aussi la règle 3, et y trouve C. Rien n’est ajouté au paquet, mais chaque routeur doit garder toutes les règles du réseau.'),
+      bytes: t('none', 'geen', 'aucun'), fits: t('small networks where the rules rarely change', 'kleine netwerken waar de regels zelden veranderen', 'les petits réseaux où les règles changent rarement') },
+    { title: t('The packet says where C is', 'Het pakket zegt waar C is', 'Le paquet dit où est C'), name: 'Pointer-based Route-Over (PRO)',
+      packets: [['', [[t('to C', 'naar C', 'vers C'), 'read'], inRule, content]]],
+      text: t('A leaves the address of C in the packet, where every router can find it. The routers need no rules, but the packet gets longer.', 'A laat het adres van C in het pakket staan, waar elke router het kan vinden. De routers hebben geen regels nodig, maar het pakket wordt langer.', 'A laisse l’adresse de C dans le paquet, là où chaque routeur peut la trouver. Les routeurs n’ont besoin d’aucune règle, mais le paquet s’allonge.'),
+      bytes: t('2 to 2.5, plus the hop limit and usually part of the address', '2 tot 2,5, plus de hop limit en meestal een deel van het adres', '2 à 2,5, plus le hop limit et le plus souvent une partie de l’adresse'), fits: t('larger networks where devices also talk to each other', 'grotere netwerken waar toestellen ook met elkaar praten', 'les réseaux plus grands où les appareils communiquent aussi entre eux') },
+    { title: t('One device knows all the rules', 'Eén toestel kent alle regels', 'Un seul appareil connaît toutes les règles'), name: 'Tunneled, RPL-based Route-Over (TRO)',
+      packets: [[t('First to the root', 'Eerst naar de root', 'D’abord vers la racine'), [[t('to the root', 'naar de root', 'vers la racine'), 'read'], inRule, content]], [t('Then on to C', 'Dan verder naar C', 'Puis vers C'), [[t('route to C', 'route naar C', 'route vers C'), 'read'], inRule, content]]],
+      text: t('Every packet first goes to the root, the top router of the network. The root knows rule 3 and writes the route to C on the packet. The other routers just follow what is in front.', 'Elk pakket gaat eerst naar de root, de bovenste router van het netwerk. De root kent regel 3 en schrijft de route naar C op het pakket. De andere routers volgen gewoon wat vooraan staat.', 'Chaque paquet va d’abord à la racine, le routeur au sommet du réseau. La racine connaît la règle 3 et inscrit la route vers C sur le paquet. Les autres routeurs suivent simplement ce qui est écrit devant.'),
+      bytes: t('at least 7 to the root, 11 from there', 'minstens 7 naar de root, 11 vanaf daar', 'au moins 7 jusqu’à la racine, 11 ensuite'), fits: t('networks with RPL where most packets go to the root', 'netwerken met RPL waar de meeste pakketten naar de root gaan', 'les réseaux avec RPL où la plupart des paquets vont vers la racine') },
+  ];
+
+  // Everything RFC 8724 defines for a rule
+  const kinds = [
+    [t('Compression', 'Compressie', 'Compression'), t('Has a line for every header field, like rule 1.', 'Heeft een lijn voor elk veld van de headers, zoals regel 1.', 'A une ligne pour chaque champ des en-têtes, comme la règle 1.')],
+    [t('No compression', 'Geen compressie', 'Sans compression'), t('Only a number, for packets that fit no other rule. The headers follow in full.', 'Alleen een nummer, voor pakketten die bij geen andere regel passen. De headers volgen voluit.', 'Un simple numéro, pour les paquets qui ne correspondent à aucune autre règle. Les en-têtes suivent en entier.')],
+    [t('Fragmentation', 'Fragmentatie', 'Fragmentation'), t('Says how a packet that is too large is cut up. The draft for IEEE 802.15.4 does not use these: it keeps the fragments of 6LoWPAN.', 'Zegt hoe een te groot pakket in stukken wordt geknipt. De draft voor IEEE 802.15.4 gebruikt ze niet: die houdt de fragmenten van 6LoWPAN.', 'Dit comment découper un paquet trop grand. Le draft pour IEEE 802.15.4 ne les utilise pas\u00a0: il garde les fragments de 6LoWPAN.')],
+  ];
+  // Every check and action, by how much of the field is sent:
+  // [what is known, example, check, question, bits sent, bits of the field, actions, what the receiver does]
+  const noCheck = t('Nothing to check.', 'Niets te controleren.', 'Rien à vérifier.');
+  const recipes = [
+    [t('Nothing is sent', 'Er wordt niets verstuurd', 'Rien n’est envoyé'), [
+      [t('Always the same', 'Altijd hetzelfde', 'Toujours pareil'), t('Port 40001', 'Poort 40001', 'Le port 40001'), 'equal', t('Is it 40001?', 'Is het 40001?', 'Est-ce 40001\u00a0?'), 0, 16, ['not-sent'], t('Takes the value from the rule.', 'Neemt de waarde uit de regel.', 'Prend la valeur de la règle.')],
+      [t('Follows from the rest', 'Volgt uit de rest', 'Se déduit du reste'), t('A length, or the UDP checksum', 'Een lengte, of de UDP-checksum', 'Une longueur, ou la somme de contrôle UDP'), 'ignore', noCheck, 0, 16, ['compute-*'], t('Calculates it from the packet.', 'Berekent het uit het pakket.', 'Le calcule à partir du paquet.')],
+      [t('Already in the radio header', 'Staat al in de radioheader', 'Déjà dans l’en-tête radio'), t('The second half of an IPv6 address', 'De tweede helft van een IPv6-adres', 'La seconde moitié d’une adresse IPv6'), 'ignore', noCheck, 0, 64, ['DevIID', 'AppIID'], t('Builds it from a radio address.', 'Bouwt het op uit een radioadres.', 'Le construit à partir d’une adresse radio.')],
+    ]],
+    [t('A few bits are sent', 'Er worden enkele bits verstuurd', 'Quelques bits sont envoyés'), [
+      [t('One of a few values', 'Eén van enkele waarden', 'Une valeur parmi quelques-unes'), t('Four known ports', 'Vier bekende poorten', 'Quatre ports connus'), 'match-mapping', t('Is it in the list?', 'Staat het in de lijst?', 'Est-ce dans la liste\u00a0?'), 2, 16, ['mapping-sent'], t('Gets the place in the list, and looks up the value.', 'Krijgt de plaats in de lijst, en zoekt de waarde op.', 'Reçoit la place dans la liste, et y cherche la valeur.')],
+      [t('Starts the same', 'Begint hetzelfde', 'Commence pareil'), t('Ports 40000 to 40015', 'Poorten 40000 tot 40015', 'Les ports 40000 à 40015'), 'MSB(12)', t('Are the first 12 bits right?', 'Kloppen de eerste 12 bits?', 'Les 12 premiers bits sont-ils bons\u00a0?'), 4, 16, ['LSB'], t('Puts the first 12 bits from the rule in front.', 'Zet de eerste 12 bits uit de regel ervoor.', 'Ajoute devant les 12 premiers bits de la règle.')],
+    ]],
+    [t('The whole field is sent', 'Het hele veld wordt verstuurd', 'Le champ entier est envoyé'), [
+      [t('Can be anything', 'Kan alles zijn', 'Peut être n’importe quoi'), t('Any port', 'Om het even welke poort', 'N’importe quel port'), 'ignore', noCheck, 16, 16, ['value-sent'], t('Uses what arrives.', 'Gebruikt wat aankomt.', 'Utilise ce qui arrive.')],
+    ]],
+  ];
+
+  // How a rule is replaced in draft-toutain-schc-coreconf-management-03: [title, text, rules of A, rules of B] with [number, state]
+  const management = 'https://datatracker.ietf.org/doc/html/draft-toutain-schc-coreconf-management-03';
+  const states = { used: t('in use', 'in gebruik', 'utilisée'), waiting: t('waiting for B', 'wacht op B', 'en attente de B'), blocked: t('deleted, number blocked', 'verwijderd, nummer geblokkeerd', 'supprimée, numéro bloqué') };
+  const replacing = [
+    [t('Before', 'Vooraf', 'Avant'), t('Both sides use rule 5, which was added earlier.', 'Beide kanten gebruiken regel 5, die eerder is toegevoegd.', 'Les deux côtés utilisent la règle 5, ajoutée plus tôt.'), [[5, 'used']], [[5, 'used']]],
+    [t('Add', 'Toevoegen', 'Ajouter'), t('A sends B the new version as rule 6. A does not use it yet.', 'A stuurt B de nieuwe versie als regel 6. A gebruikt ze nog niet.', 'A envoie à B la nouvelle version, comme règle 6. A ne l’utilise pas encore.'), [[5, 'used'], [6, 'waiting']], [[5, 'used'], [6, 'used']]],
+    [t('Confirm', 'Bevestigen', 'Confirmer'), t('B confirms. Now both sides can use rule 6.', 'B bevestigt. Nu kunnen beide kanten regel 6 gebruiken.', 'B confirme. Les deux côtés peuvent maintenant utiliser la règle 6.'), [[5, 'used'], [6, 'used']], [[5, 'used'], [6, 'used']]],
+    [t('Delete', 'Verwijderen', 'Supprimer'), t('Rule 5 goes. Its number stays blocked until no old packet can still arrive.', 'Regel 5 verdwijnt. Het nummer blijft geblokkeerd tot er geen oud pakket meer kan aankomen.', 'La règle 5 disparaît. Son numéro reste bloqué tant qu’un ancien paquet peut encore arriver.'), [[5, 'blocked'], [6, 'used']], [[5, 'blocked'], [6, 'used']]],
+  ];
+
+-
+  // All fields together become the dispatch byte and the number of rule 1
+  const squeezed = [{
+    colour: 'orange',
+    // The dispatch byte stands for none of the fields, the rule for all
+    pieces: message[1].fields.filter(item => item.after.length).map(item => item.key === 'rule' ? {
+      bytes: item.after,
+      title: item.title,
+      text: t('The number of the rule. The receiver looks it up, and finds how to get every field back.', 'Het nummer van de regel. De ontvanger zoekt hem op, en vindt hoe hij elk veld terugkrijgt.', 'Le numéro de la règle. Le destinataire la consulte, et y trouve comment récupérer chaque champ.'),
+    } : { bytes: item.after, title: item.title, text: item.text, of: [] }),
+    fields: headers.reduce((all, header) => all.concat(header[2]), []).map(([key, colour, text]) => ({ colour, bytes: split(text), title: lineOf(key)[1], text: lineOf(key)[4] })),
+  }];
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['the-same-message-now-with-schc', t('The same message, now with SCHC', 'Dezelfde boodschap, nu met SCHC', 'Le même message, maintenant avec SCHC')],
+    ['what-is-in-a-rule', t('What is in a rule', 'Wat er in een regel staat', 'Ce que contient une règle')],
+    ['all-checks-and-actions', t('All checks and actions', 'Alle controles en acties', 'Toutes les vérifications et actions')],
+    ['when-a-packet-does-not-match', t('When a packet does not match', 'Als een pakket niet overeenkomt', 'Quand un paquet ne correspond pas')],
+    ['with-a-router-in-between', t('With a router in between', 'Met een router ertussen', 'Avec un routeur entre les deux')],
+    ['no-checksum-to-catch-a-wrong-rule', t('No checksum to catch a wrong rule', 'Geen checksum om een foute regel te vinden', 'Pas de somme de contrôle pour repérer une mauvaise règle')],
+    ['how-do-the-rules-reach-the-devices', t('How do the rules reach the devices?', 'Hoe komen de regels op de toestellen?', 'Comment les règles arrivent-elles sur les appareils\u00a0?')],
+    ['compress-it-yourself', t('Now compress it yourself', 'Comprimeer het nu zelf', 'À vous de compresser')],
+    ['6lowpan-or-schc', t('6LoWPAN or SCHC?', '6LoWPAN of SCHC?', '6LoWPAN ou SCHC\u00a0?')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
+html(lang=page)
+  +head(title, description, path, 'article', structuredData)
+
+  body
+    +header(path, home(page))
+    main.article
+      .hero.wrap
+        h1!= t('SCHC: replace 48 bytes of headers with a rule number', 'SCHC: vervang 48 bytes aan headers door een regelnummer', 'SCHC\u00a0: remplacer 48 octets <span style="white-space:nowrap">d’en-têtes</span> par un numéro de règle')
+        p.lead!= t('6LoWPAN turns 48 bytes of IPv6 and UDP headers into 9. SCHC, pronounced <span class="ipa">/ʃiːk/</span>, can do it in 2, if both sides know in advance what the headers will look like. It was made for long-range networks, and an IETF draft now brings it to IEEE 802.15.4.', '6LoWPAN maakt van 48 bytes aan IPv6- en UDP-headers er 9. SCHC, uitgesproken als <span class="ipa">/ʃik/</span>, kan het in 2, als beide kanten vooraf weten hoe de headers eruitzien. Het is gemaakt voor netwerken met een groot bereik, en een IETF-draft brengt het nu naar IEEE 802.15.4.', '6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9. SCHC, prononcé <span class="ipa">/ʃik/</span>, peut le faire en 2, si les deux côtés savent d’avance à quoi ressemblent les en-têtes. Il a été conçu pour les réseaux à longue portée, et un draft de l’IETF l’amène maintenant sur IEEE 802.15.4.')
+        +contents
+      +whereAmI
+
+      +summary([
+        t('For the same message, 6LoWPAN needs 9 bytes for the IPv6 and UDP headers. SCHC needs 2.', 'Voor dezelfde boodschap heeft 6LoWPAN 9 bytes nodig voor de IPv6- en UDP-headers. SCHC heeft er 2 nodig.', 'Pour le même message, 6LoWPAN a besoin de 9 octets pour les en-têtes IPv6 et UDP. SCHC en demande 2.'),
+        t('That only works if both sides store the same rules. A packet that fits no rule takes 50 bytes.', 'Dat werkt alleen als beide kanten dezelfde regels bewaren. Een pakket dat bij geen enkele regel past, kost 50 bytes.', 'Cela ne marche que si les deux côtés gardent les mêmes règles. Un paquet qui ne correspond à aucune règle prend 50 octets.'),
+        t('How the rules reach the devices is still being worked out, and the draft for IEEE 802.15.4 is not finished.', 'Hoe de regels op de toestellen komen, wordt nog uitgewerkt, en de draft voor IEEE 802.15.4 is niet af.', 'La façon dont les règles arrivent sur les appareils est encore à l’étude, et le draft pour IEEE 802.15.4 n’est pas terminé.'),
+      ])
+
+      section.wrap
+        +heading('the-same-message-now-with-schc')
+        p
+          | #{t('This is the message from', 'Dit is de boodschap uit', 'Voici le message de')}
+          |
+          |
+          a(href=home(page) + '6lowpan/')= t('the article about 6LoWPAN', 'het artikel over 6LoWPAN', 'l’article sur 6LoWPAN')
+          | #{t(': a sensor sends its neighbour the temperature. Without compression the frame takes 85 bytes, with 6LoWPAN 45, and with SCHC 38. Point at a part, or tap it, to learn more.', ': een sensor stuurt zijn buur de temperatuur. Zonder compressie is het frame 85 bytes lang, met 6LoWPAN 45, en met SCHC 38. Wijs een deel aan, of tik erop, voor meer uitleg.', '\u00a0: un capteur envoie la température à son voisin. Sans compression, la trame fait 85 octets, avec 6LoWPAN 45, et avec SCHC 38. Survolez ou touchez une partie pour en savoir plus.')}
+        .message.explained
+          .sides(aria-hidden="true")
+            span
+            b= t('With 6LoWPAN, 45 bytes', 'Met 6LoWPAN, 45 bytes', 'Avec 6LoWPAN, 45 octets')
+            b= t('With SCHC, 38 bytes', 'Met SCHC, 38 bytes', 'Avec SCHC, 38 octets')
+          each group in message
+            .group(class=group.colour)
+              p
+                b= group.name
+                |
+                |
+                span= count(group, 'before') === count(group, 'after') ? count(group, 'before') + ' ' + bytes : t(`${count(group, 'before')} to ${count(group, 'after')} bytes`, `${count(group, 'before')} naar ${count(group, 'after')} bytes`, `${count(group, 'before')} à ${count(group, 'after')} octets`)
+              each side in ['before', 'after']
+                .bytes
+                  each item in group.fields
+                    if item[side].length
+                      span.field&attributes(explain(item.key, item.title, item.text, side === 'before' || !item.before.length))
+                        each byte, n in item[side]
+                          i
+                            = byte
+                            if group.text
+                              b= group.text[n]
+        p.note= t('The 6LoWPAN frame comes from smoltcp. The SCHC frame is calculated from RFC 8724 and version 15 of the draft, with a rule I made up for this message. 6LoWPAN can go lower too: 4 bytes in the best case, with ports from a small range and without the UDP checksum.', 'Het 6LoWPAN-frame komt uit smoltcp. Het SCHC-frame is berekend volgens RFC 8724 en versie 15 van de draft, met een regel die ik voor deze boodschap bedacht. 6LoWPAN kan ook lager: 4 bytes in het beste geval, met poorten uit een klein bereik en zonder de UDP-checksum.', 'La trame 6LoWPAN vient de smoltcp. La trame SCHC est calculée selon la RFC 8724 et la version 15 du draft, avec une règle que j’ai inventée pour ce message. 6LoWPAN peut aussi descendre plus bas\u00a0: 4 octets dans le meilleur cas, avec des ports d’une petite plage et sans la somme de contrôle UDP.')
+
+      section.ruled
+        .wrap
+          +heading('what-is-in-a-rule')
+          p= t('6LoWPAN has fixed shortcuts for headers that are common everywhere. SCHC has none: you write rules yourself, for the packets that your own network sends, and store them on both sides. That is the “static context” in its full name, Static Context Header Compression.', '6LoWPAN heeft vaste verkortingen voor headers die overal gangbaar zijn. SCHC heeft er geen: je schrijft zelf regels voor de pakketten die jouw netwerk verstuurt, en bewaart die aan beide kanten. Dat is de “static context” in de volledige naam, Static Context Header Compression.', '6LoWPAN a des raccourcis fixes pour les en-têtes courants partout. SCHC n’en a pas\u00a0: vous écrivez vous-même des règles pour les paquets de votre réseau, et les gardez des deux côtés. C’est le «\u00a0static context\u00a0» du nom complet, Static Context Header Compression.')
+          p= t('A rule has one line for every header field. The line holds the value to expect, a check for the sender, and an action: what to send, and how the receiver gets the field back. The sender can only use a rule if it has the same fields as the packet, and every check passes.', 'Een regel heeft één lijn voor elk veld van de headers. Daarin staan de verwachte waarde, een controle voor de afzender, en een actie: wat er verstuurd wordt, en hoe de ontvanger het veld terugkrijgt. De afzender kan een regel alleen gebruiken als die dezelfde velden heeft als het pakket, en elke controle klopt.', 'Une règle a une ligne pour chaque champ des en-têtes. On y trouve la valeur attendue, une vérification pour l’expéditeur et une action\u00a0: ce qu’il faut envoyer, et comment le destinataire retrouve le champ. L’expéditeur ne peut utiliser une règle que si elle a les mêmes champs que le paquet et que chaque vérification réussit.')
+          h3= t('Rule 1 sends only its number', 'Regel 1 verstuurt alleen zijn nummer', 'La règle 1 n’envoie que son numéro')
+          p= t('This rule fits the message above. The receiver can get all 48 bytes back from three places, so only the rule number is sent. Point at a byte or a line, or tap it, to see which belong together.', 'Deze regel past bij de boodschap hierboven. De ontvanger haalt alle 48 bytes terug uit drie plaatsen, dus wordt alleen het regelnummer verstuurd. Wijs een byte of een lijn aan, of tik erop, om te zien wat bij elkaar hoort.', 'Cette règle correspond au message ci-dessus. Le destinataire retrouve les 48 octets à trois endroits, donc seul le numéro de la règle est envoyé. Survolez ou touchez un octet ou une ligne pour voir ce qui va ensemble.')
+          .rule-lines.explained
+            .packet
+              each header in headers
+                p
+                  b= header[0]
+                  = ' ' + header[1] + ' ' + bytes
+                .bytes
+                  each part in header[2]
+                    - const line = lineOf(part[0]);
+                    span(class=part[1])&attributes(explain(part[0], line[1], line[4], true))
+                      each byte in split(part[2])
+                        i= byte
+            table
+              thead
+                tr
+                  th(scope="col")= t('Field', 'Veld', 'Champ')
+                  th(scope="col")= t('Value', 'Waarde', 'Valeur')
+                  th(scope="col")= t('Check', 'Controle', 'Vérification')
+              each place in places
+                tbody(class=place.colour)
+                  tr
+                    th(scope="rowgroup" colspan="3")
+                      b #[i] #{place.size} #{bytes} #{place.name}
+                      each action in place.actions
+                        = ' '
+                        code.byte= action
+                      span= place.how
+                  each line in place.lines
+                    tr&attributes(explain(line[0], line[1], line[4]))
+                      th(scope="row")= line[1]
+                      td!= mono(line[2]) || t('none', 'geen', 'aucune')
+                      td: code.byte= line[3]
+          p.note= t('The grey boxes hold the names from RFC 8724. With “ignore” the sender does not check the value. The first byte of the IPv6 header holds the version and the start of the traffic class. In a real rule the lines follow the order of the headers, and also give the length, position and direction of each field. The two sides are called Dev and App instead of source and destination, so that one rule can work in both directions.', 'In de grijze vakjes staan de namen uit RFC 8724. Bij “ignore” controleert de afzender de waarde niet. De eerste byte van de IPv6-header bevat de versie en het begin van de traffic class. In een echte regel volgen de lijnen de volgorde van de headers, en geven ze ook de lengte, positie en richting van elk veld. De twee kanten heten er Dev en App in plaats van bron en doel, zodat één regel in beide richtingen kan werken.', 'Les cases grises contiennent les noms de la RFC 8724. Avec «\u00a0ignore\u00a0», l’expéditeur ne vérifie pas la valeur. Le premier octet de l’en-tête IPv6 contient la version et le début du traffic class. Dans une vraie règle, les lignes suivent l’ordre des en-têtes et donnent aussi la longueur, la position et le sens de chaque champ. Les deux côtés s’y appellent Dev et App plutôt que source et destination, pour qu’une règle puisse servir dans les deux sens.')
+
+      section.ruled
+        .wrap
+          +heading('all-checks-and-actions')
+          p= t('In rule 1 every field is known in advance. A rule can also leave room for a field that changes. Then some bits travel along with the rule number: the residue. The less you know about a field, the more bits it takes.', 'In regel 1 is elk veld vooraf bekend. Een regel kan ook ruimte laten voor een veld dat verandert. Dan reizen er bits mee met het regelnummer: het residu. Hoe minder je van een veld weet, hoe meer bits het kost.', 'Dans la règle 1, chaque champ est connu d’avance. Une règle peut aussi laisser de la marge pour un champ qui change. Des bits voyagent alors avec le numéro de la règle\u00a0: le résidu. Moins on en sait sur un champ, plus il prend de bits.')
+          p= t('These are all four checks and seven actions of RFC 8724.', 'Dit zijn alle vier de controles en zeven acties van RFC 8724.', 'Voici les quatre vérifications et les sept actions de la RFC 8724.')
+          table.recipes
+            thead
+              tr
+                th(scope="col")= t('The field', 'Het veld', 'Le champ')
+                th(scope="col")= t('Sender checks', 'Afzender controleert', 'L’expéditeur vérifie')
+                th(scope="col")= t('On the air', 'In de lucht', 'Dans l’air')
+                th(scope="col")= t('Receiver', 'Ontvanger', 'Le destinataire')
+            each group in recipes
+              tbody
+                tr
+                  th(scope="rowgroup" colspan="4")= group[0]
+                each line in group[1]
+                  tr
+                    th(scope="row")
+                      b= line[0]
+                      span!= mono(line[1])
+                    td(data-name=t('Sender checks', 'Afzender controleert', 'L’expéditeur vérifie'))
+                      code.byte= line[2]
+                      span!= mono(line[3])
+                    td(data-name=t('On the air', 'In de lucht', 'Dans l’air'))
+                      span.bits-sent(aria-hidden="true")
+                        - for (let n = 0; n < 16; n++)
+                          i(class=n >= 16 - line[4] ? 'orange' : '')
+                      span= t(`${line[4]} of ${line[5]} bits`, `${line[4]} van ${line[5]} bits`, `${line[4]} bits sur ${line[5]}`)
+                    td(data-name=t('Receiver', 'Ontvanger', 'Le destinataire'))
+                      each action in line[6]
+                        code.byte= action
+                        = ' '
+                      span= line[7]
+          p.note= t('MSB are the first (most significant) bits of a field, LSB the last ones. The star in “compute-*” stands for the field that is calculated. Newer drafts propose more checks and actions, for example for addresses that a network hands out.', 'MSB zijn de eerste (meest significante) bits van een veld, LSB de laatste. Het sterretje in “compute-*” staat voor het veld dat berekend wordt. Nieuwere drafts stellen nog meer controles en acties voor, bijvoorbeeld voor adressen die een netwerk uitdeelt.', 'MSB sont les premiers bits (de poids fort) d’un champ, LSB les derniers. L’étoile de «\u00a0compute-*\u00a0» désigne le champ à calculer. Des drafts plus récents proposent d’autres vérifications et actions, par exemple pour les adresses attribuées par un réseau.')
+          h3= t('Three kinds of rules', 'Drie soorten regels', 'Trois sortes de règles')
+          .kinds
+            each kind in kinds
+              div
+                b= kind[0]
+                p= kind[1]
+
+      section.ruled
+        .wrap
+          +heading('when-a-packet-does-not-match')
+          p= t('Here the same message goes to three different ports, on a network with two rules. Rule 2 is a copy of rule 1 that leaves the last 4 bits of both ports open.', 'Hier gaat dezelfde boodschap naar drie verschillende poorten, op een netwerk met twee regels. Regel 2 is een kopie van regel 1 die de laatste 4 bits van beide poorten openlaat.', 'Ici, le même message part vers trois ports différents, dans un réseau à deux règles. La règle 2 est une copie de la règle 1 qui laisse libres les 4 derniers bits des deux ports.')
+          .fields
+            each port in ports
+              .field-row
+                b #{t('To port', 'Naar poort', 'Vers le port')} !{mono(String(port[0]))}
+                .bytes
+                  each part in port[1]
+                    each byte in split(part[1])
+                      i(class=part[0])= byte
+                p!= mono(port[2])
+          ul.legend
+            li.blue #[i] #{t('SCHC dispatch', 'SCHC-dispatch', 'dispatch SCHC')}
+            li.pink #[i] RuleID
+            li.orange #[i] #{t('residue', 'residu', 'résidu')}
+            li.green #[i] #{t('uncompressed headers', 'ongecomprimeerde headers', 'en-têtes non compressés')}
+          p.note= t('A single value that no rule expects takes the headers from 2 bytes to 50. SCHC therefore works best for traffic that you know well, such as a sensor that always reports to the same server.', 'Door één waarde die in geen enkele regel past, gaan de headers van 2 bytes naar 50. SCHC werkt dus het best voor verkeer dat je goed kent, zoals een sensor die altijd aan dezelfde server rapporteert.', 'Une seule valeur qu’aucune règle ne prévoit fait passer les en-têtes de 2 octets à 50. SCHC convient donc surtout au trafic que l’on connaît bien, comme un capteur qui envoie toujours ses données au même serveur.')
+
+      section.ruled
+        .wrap
+          +heading('with-a-router-in-between')
+          p= t('Between two neighbours, the frame above is all you need. It gets harder when A and C are too far apart, and a router has to pass the packet on.', 'Tussen twee buren volstaat het frame hierboven. Het wordt moeilijker als A en C te ver uit elkaar staan, en een router het pakket moet doorgeven.', 'Entre deux voisins, la trame ci-dessus suffit. Cela se complique quand A et C sont trop éloignés, et qu’un routeur doit transmettre le paquet.')
+          .relay(role="img" aria-label=t('A sends a packet with rule 3 and a message to a router. The router does not know where to send it.', 'A stuurt een pakket met regel 3 en een boodschap naar een router. De router weet niet waar het heen moet.', 'A envoie un paquet avec la règle 3 et un message à un routeur. Le routeur ne sait pas où l’envoyer.'))
+            b.device A
+            span.wire
+              span.worded
+                span.number= inRule[0]
+                span.content= content[0]
+            b.device.wide= t('Router', 'Router', 'Routeur')
+            span.wire
+              b ?
+            b.device C
+          p= t('The address of C is in rule 3, and not in the packet. A router without that rule cannot know where the packet has to go. The draft has three solutions, and a network picks one. The yellow part is what the router reads.', 'Het adres van C staat in regel 3, en niet in het pakket. Een router zonder die regel kan niet weten waar het pakket heen moet. De draft heeft drie oplossingen, en een netwerk kiest er één. Het gele deel is wat de router leest.', 'L’adresse de C se trouve dans la règle 3, et pas dans le paquet. Un routeur sans cette règle ne peut pas savoir où envoyer le paquet. Le draft propose trois solutions, et un réseau en choisit une. La partie jaune est ce que lit le routeur.')
+          .ways
+            each way in ways
+              div
+                h3= way.title
+                each item in way.packets
+                  if item[0]
+                    p.leg= item[0]
+                  .worded
+                    each part in item[1]
+                      span(class=part[1])= part[0]
+                p= way.text
+                p.fact #[b= t('Extra bytes:', 'Extra bytes:', 'Octets en plus\u00a0:')] #{way.bytes}
+                p.fact #[b= t('Suits:', 'Geschikt voor:', 'Convient à\u00a0:')] #{way.fits}
+                p.fact #[b= t('In the draft:', 'In de draft:', 'Dans le draft\u00a0:')] #[span(lang="en")= way.name]
+          p.note
+            | #{t('The extra bytes are the smallest amounts in the appendix of the draft, on top of a frame between neighbours. The draft also covers routing below IP, called mesh-under. More about the root is in', 'De extra bytes zijn de kleinste aantallen uit de bijlage van de draft, boven op een frame tussen buren. De draft behandelt ook routering onder IP, mesh-under genoemd. Meer over de root staat in', 'Les octets en plus sont les plus petits nombres de l’annexe du draft, par rapport à une trame entre voisins. Le draft traite aussi le routage sous IP, appelé mesh-under. La racine est expliquée dans')}
+            |
+            |
+            a(href=home(page) + 'rpl/')= t('the article about RPL', 'het artikel over RPL', 'l’article sur RPL')
+            | .
+
+      section.ruled
+        .wrap
+          +heading('no-checksum-to-catch-a-wrong-rule')
+          p= t('Over IEEE 802.15.4, the draft always leaves out the UDP checksum, because every hop already checks the radio checksum, which finds more errors.', 'Over IEEE 802.15.4 laat de draft de UDP-checksum altijd weg, omdat elke hop al de radiochecksum controleert, en die meer fouten vindt.', 'Sur IEEE 802.15.4, le draft omet toujours la somme de contrôle UDP, parce que chaque saut vérifie déjà la somme de contrôle radio, qui détecte plus d’erreurs.')
+          p= t('That protects the bytes in the air. The UDP checksum is calculated by the receiver itself, over the headers it rebuilt, so it is always right. Be careful when you update the rules: if the two sides end up with a different version of rule 1, the receiver rebuilds the wrong headers and UDP does not notice.', 'Dat beschermt de bytes in de lucht. De UDP-checksum berekent de ontvanger zelf, over de headers die hij opbouwde, en die klopt dus altijd. Wees voorzichtig als je de regels bijwerkt: hebben beide kanten daarna een andere versie van regel 1, dan bouwt de ontvanger foute headers op zonder dat UDP het merkt.', 'Cela protège les octets dans l’air. La somme UDP, elle, est calculée par le destinataire sur les en-têtes qu’il a reconstruits\u00a0: elle est donc toujours juste. Soyez prudent quand vous mettez à jour les règles\u00a0: si les deux côtés se retrouvent avec une version différente de la règle 1, le destinataire reconstruit de mauvais en-têtes et UDP ne remarque rien.')
+
+      section.ruled
+        .wrap
+          +heading('how-do-the-rules-reach-the-devices')
+          p= t('The draft for IEEE 802.15.4 leaves that open. The IETF group behind SCHC has not chosen a way either: its architecture document says the rules can be stored in advance, or installed by some protocol.', 'De draft voor IEEE 802.15.4 laat dat open. Ook de IETF-werkgroep achter SCHC heeft nog niets gekozen: volgens haar architectuurdocument kunnen de regels vooraf opgeslagen zijn, of door een protocol geïnstalleerd worden.', 'Le draft pour IEEE 802.15.4 laisse la question ouverte. Le groupe de l’IETF responsable de SCHC n’a pas tranché non plus\u00a0: selon son document d’architecture, les règles peuvent être stockées d’avance ou installées par un protocole.')
+          p
+            | #{t('The most developed proposal is', 'Het verst gevorderde voorstel is', 'La proposition la plus avancée est')}
+            |
+            |
+            a(href=management)= t('CORECONF rule management', 'regelbeheer met CORECONF', 'la gestion des règles par CORECONF')
+            | #{t(', last updated on 16 December 2026. Two devices add and delete each other’s rules with CoAP messages. Those messages are compressed with SCHC too, by special management rules, and have to be encrypted.', ', voor het laatst bijgewerkt op 16 december 2026. Twee toestellen voegen bij elkaar regels toe en verwijderen ze, met CoAP-berichten. Die worden zelf ook met SCHC gecomprimeerd, door speciale beheerregels, en moeten versleuteld zijn.', ', mise à jour le 16 décembre 2026. Deux appareils ajoutent et suppriment des règles l’un chez l’autre avec des messages CoAP. Ces messages sont eux aussi compressés avec SCHC, par des règles de gestion spéciales, et doivent être chiffrés.')}
+          p= t('It also deals with the problem above. A rule never changes: a new version gets a new number, so the two sides cannot have different versions of the same rule.', 'Het pakt ook het probleem van hierboven aan. Een regel verandert nooit: een nieuwe versie krijgt een nieuw nummer, zodat beide kanten geen verschillende versies van dezelfde regel kunnen hebben.', 'Elle règle aussi le problème ci-dessus. Une règle ne change jamais\u00a0: une nouvelle version reçoit un nouveau numéro, et les deux côtés ne peuvent donc pas avoir des versions différentes de la même règle.')
+          ol.replacing
+            each step in replacing
+              li
+                h3= step[0]
+                each side, i in [step[2], step[3]]
+                  .side
+                    b= 'AB'[i]
+                    each item in side
+                      span(class=item[1] title=states[item[1]] role="img" aria-label=t(`Rule ${item[0]}: ${states[item[1]]}`, `Regel ${item[0]}: ${states[item[1]]}`, `Règle ${item[0]}\u00a0: ${states[item[1]]}`))= item[0]
+                p= step[1]
+          ul.legend.states
+            each name, state in states
+              li #[i(class=state)] #{name}
+          h3= t('What is still missing', 'Wat nog ontbreekt', 'Ce qui manque encore')
+          p= t('The first rules, including the management rules, still have to be on both devices before they start. The proposal is about two devices that share rules, and says nothing about a mesh where every router needs them.', 'De eerste regels, ook de beheerregels, moeten nog altijd op beide toestellen staan voor ze starten. Het voorstel gaat over twee toestellen die regels delen, en zegt niets over een mesh waar elke router ze nodig heeft.', 'Les premières règles, y compris les règles de gestion, doivent toujours se trouver sur les deux appareils avant le démarrage. La proposition concerne deux appareils qui partagent des règles, et ne dit rien d’un réseau maillé où chaque routeur en a besoin.')
+          p
+            | #{t('It is not an official document of the group yet. At', 'Het is nog geen officieel document van de werkgroep. Op', 'Ce n’est pas encore un document officiel du groupe. À')}
+            |
+            |
+            a(href="https://datatracker.ietf.org/doc/minutes-127-schc/")= t('its meeting in November 2026', 'haar vergadering in november 2026', 'sa réunion de novembre 2026')
+            | #{t(', the question came up how to do this on devices without CORECONF.', ' kwam de vraag op hoe dit moet op toestellen zonder CORECONF.', ', la question s’est posée de savoir comment faire sur les appareils sans CORECONF.')}
+          p!= mono(t('The draft for IEEE 802.15.4 is not finished either. This article follows version 15, from November 2026. The value `44` for the dispatch is still a request, and may change.', 'Ook de draft voor IEEE 802.15.4 is nog niet af. Dit artikel volgt versie 15, van november 2026. De waarde `44` voor de dispatch is nog maar een aanvraag, en kan veranderen.', 'Le draft pour IEEE 802.15.4 n’est pas terminé non plus. Cet article suit la version 15, de novembre 2026. La valeur `44` du dispatch n’est encore qu’une demande, et peut changer.'))
+
+      section.ruled
+        .wrap
+          +heading('compress-it-yourself')
+          p= t('These are the 48 bytes of headers again. Point at a field to see why it fits rule 1, and click to check it off. Only when all of them fit can the sender use the rule.', 'Dit zijn opnieuw de 48 bytes aan headers. Wijs een veld aan om te zien waarom het bij regel 1 past, en klik om het af te vinken. Pas als alles past, mag de afzender de regel gebruiken.', 'Voici de nouveau les 48 octets d’en-têtes. Pointez un champ pour voir pourquoi il correspond à la règle 1, et cliquez pour le cocher. L’expéditeur ne peut utiliser la règle que si tous correspondent.')
+          +squeeze(squeezed)
+
+      section.ruled
+        .wrap
+          +heading('6lowpan-or-schc')
+          p= t('6LoWPAN needs little preparation, and compresses packets between devices that have never met. SCHC needs a rule for each kind of packet, and gets more out of it. For the message above that is 7 bytes less per frame, or room for 102 bytes of data instead of 95.', '6LoWPAN vraagt weinig voorbereiding, en comprimeert ook pakketten tussen toestellen die elkaar niet kennen. SCHC heeft een regel nodig voor elk soort pakket, en haalt er meer uit. Voor de boodschap hierboven is dat 7 bytes minder per frame, of plaats voor 102 bytes data in plaats van 95.', '6LoWPAN demande peu de préparation et compresse aussi les paquets entre appareils qui ne se connaissent pas. SCHC a besoin d’une règle pour chaque sorte de paquet, et en tire davantage. Pour le message ci-dessus, cela fait 7 octets de moins par trame, soit de la place pour 102 octets de données au lieu de 95.')
+          p= t('SCHC can also compress CoAP, a protocol that many small devices use on top of UDP. 6LoWPAN has no header compression made for CoAP. The two can work together: the draft lets 6LoWPAN compress IPv6, and SCHC the UDP and CoAP headers. Packets that are too large are still cut into fragments the 6LoWPAN way.', 'SCHC kan ook CoAP comprimeren, een protocol dat veel kleine toestellen boven op UDP gebruiken. 6LoWPAN heeft geen headercompressie die voor CoAP gemaakt is. De twee kunnen ook samenwerken: in de draft mag 6LoWPAN IPv6 comprimeren, en SCHC de UDP- en CoAP-headers. Te grote pakketten worden nog altijd op de manier van 6LoWPAN in fragmenten geknipt.', 'SCHC peut aussi compresser CoAP, un protocole que beaucoup de petits appareils utilisent au-dessus d’UDP. 6LoWPAN n’a pas de compression d’en-têtes conçue pour CoAP. Les deux peuvent se combiner\u00a0: le draft permet à 6LoWPAN de compresser IPv6, et à SCHC les en-têtes UDP et CoAP. Les paquets trop grands sont toujours découpés en fragments à la façon de 6LoWPAN.')
+          .actions
+            a.button(href=draft)= t('Read the draft', 'Lees de draft', 'Lire le draft')
+
+      +references([8724, 8824, [draft, 'Transmission of SCHC-compressed packets over IEEE 802.15.4 networks', t('Internet-Draft, version 15, 2026. Work in progress.', 'Internet-Draft, versie 15, 2026. Nog in ontwikkeling.', 'Internet-Draft, version 15, 2026. Travail en cours.')], [management, 'CORECONF Rule management for SCHC', t('Internet-Draft, version 3, 2026. A proposal, not adopted.', 'Internet-Draft, versie 3, 2026. Een voorstel, nog niet aangenomen.', 'Internet-Draft, version 3, 2026. Une proposition, pas encore adoptée.')], ['https://datatracker.ietf.org/doc/html/draft-ietf-schc-architecture-07', 'Static Context Header Compression (SCHC) Architecture', t('Internet-Draft, version 7, 2026. Work in progress.', 'Internet-Draft, versie 7, 2026. Nog in ontwikkeling.', 'Internet-Draft, version 7, 2026. Travail en cours.')], 6282, 4944])
+
+      +respond
+        = t('This article follows version 15 of a draft that is still changing, so parts of it will go out of date.', 'Dit artikel volgt versie 15 van een draft die nog verandert, dus delen ervan zullen verouderen.', 'Cet article suit la version 15 d’un draft qui change encore\u00a0: certaines parties vieilliront.')
+
+      +next([
+        ['6lowpan', t('The method that SCHC competes with, bit by bit.', 'De methode waarmee SCHC concurreert, bit voor bit.', 'La méthode concurrente de SCHC, bit par bit.')],
+        ['rpl', t('How a network gets a root, and how packets find their way through the routers.', 'Hoe een netwerk een wortel krijgt, en hoe pakketten hun weg vinden langs de routers.', 'Comment un réseau obtient une racine, et comment les paquets trouvent leur chemin entre les routeurs.')],
+      ])
+
+    +scripts
+    script(src="/sections.js")
+    script(src="/squeeze.js")
+    script(src="/tips.js")

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Thibaut Vandervelden, blog about network protocols and Rust</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="How 6LoWPAN, header compression and RPL work, with real packets. By Thibaut Vandervelden, embedded software engineer.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,6 +14,7 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/feed.xml">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="Thibaut Vandervelden, blog about network protocols and Rust">
@@ -25,7 +26,7 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Blog","@id":"https://thvdveld.be/#blog","url":"https://thvdveld.be/","name":"Thibaut Vandervelden, blog about network protocols and Rust","description":"How 6LoWPAN, header compression and RPL work, with real packets. By Thibaut Vandervelden, embedded software engineer.","inLanguage":"en","author":{"@id":"https://thvdveld.be/#person"},"blogPost":[{"@id":"https://thvdveld.be/faster-ghc/#article"},{"@id":"https://thvdveld.be/6lowpan/#article"},{"@id":"https://thvdveld.be/6lowpan-ghc/#article"},{"@id":"https://thvdveld.be/rpl/#article"}]},{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","givenName":"Thibaut","familyName":"Vandervelden","url":"https://thvdveld.be/","jobTitle":"Embedded software engineer","worksFor":{"@type":"Organization","name":"ScioTeq","url":"https://www.scioteq.com/"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Vrije Universiteit Brussel","url":"https://www.vub.be/"},"hasCredential":{"@type":"EducationalOccupationalCredential","name":"PhD in Engineering Sciences","recognizedBy":{"@type":"CollegeOrUniversity","name":"Vrije Universiteit Brussel","url":"https://www.vub.be/"}},"knowsAbout":["Embedded systems","Rust","Network protocols","TCP/IP","6LoWPAN","IEEE 802.15.4","Cryptography"],"knowsLanguage":["nl","fr","en"],"sameAs":["https://github.com/thvdveld","https://gitlab.com/thvdveld","https://linkedin.com/in/thvdveld/","https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl","https://www.researchgate.net/profile/Thibaut-Vandervelden-2"]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Blog","@id":"https://thvdveld.be/#blog","url":"https://thvdveld.be/","name":"Thibaut Vandervelden, blog about network protocols and Rust","description":"How 6LoWPAN, header compression and RPL work, with real packets. By Thibaut Vandervelden, embedded software engineer.","inLanguage":"en","author":{"@id":"https://thvdveld.be/#person"},"blogPost":[{"@id":"https://thvdveld.be/schc/#article"},{"@id":"https://thvdveld.be/6lowpan/#article"},{"@id":"https://thvdveld.be/6lowpan-ghc/#article"},{"@id":"https://thvdveld.be/faster-ghc/#article"},{"@id":"https://thvdveld.be/rpl/#article"}]},{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","givenName":"Thibaut","familyName":"Vandervelden","url":"https://thvdveld.be/","jobTitle":"Embedded software engineer","worksFor":{"@type":"Organization","name":"ScioTeq","url":"https://www.scioteq.com/"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Vrije Universiteit Brussel","url":"https://www.vub.be/"},"hasCredential":{"@type":"EducationalOccupationalCredential","name":"PhD in Engineering Sciences","recognizedBy":{"@type":"CollegeOrUniversity","name":"Vrije Universiteit Brussel","url":"https://www.vub.be/"}},"knowsAbout":["Embedded systems","Rust","Network protocols","TCP/IP","6LoWPAN","IEEE 802.15.4","Cryptography"],"knowsLanguage":["nl","fr","en"],"sameAs":["https://github.com/thvdveld","https://gitlab.com/thvdveld","https://linkedin.com/in/thvdveld/","https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl","https://www.researchgate.net/profile/Thibaut-Vandervelden-2"]}]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -62,21 +63,7 @@
   </head>
   <body>
     <header class="wrap"><span>thvdveld.be</span>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
-            <li><a href="/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
-            <li><a href="/faster-ghc/"><b>Optimizing GHC</b><span>From brute force to a hash table</span></a></li>
-            <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
-          </ul>
-        </details><a href="/about/">About me</a><a href="#contact">Contact</a>
-      </nav>
+      <nav><a href="#blog">Blog</a><a href="/about/">About me</a><a href="#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Language"><a href="/nl/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/" hreflang="en" lang="en" aria-label="EN, English" aria-current="page">EN</a><a href="/fr/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
         <button class="theme" type="button" aria-label="Dark version">
@@ -96,19 +83,65 @@
       </div>
       <section id="blog">
         <div class="wrap">
-          <h2>Blog</h2>
+          <div class="blog-head">
+            <h2>Blog</h2><a href="/feed.xml">RSS</a>
+          </div>
           <ul class="posts">
-            <li class="green newest">
+            <li class="blue newest">
               <svg viewBox="0 0 320 150" aria-hidden="true">
-                <rect class="light" x="2" y="2" width="316" height="19" rx="3"></rect>
-                <rect x="2" y="27" width="81.20336179448688" height="19" rx="3"></rect>
-                <rect x="2" y="52" width="70.74324724870203" height="19" rx="3"></rect>
-                <rect x="2" y="77" width="55.119546406341136" height="19" rx="3"></rect>
-                <rect x="2" y="102" width="51.21588725176169" height="19" rx="3"></rect>
-                <rect x="2" y="127" width="35.015097478654134" height="19" rx="3"></rect>
+                <rect class="light long" style="--i:0;--x:0px;--y:124px" x="2" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:1;--x:-26.6px;--y:124px" x="28.6" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:2;--x:-53.2px;--y:124px" x="55.2" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:3;--x:-79.80000000000001px;--y:124px" x="81.80000000000001" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:4;--x:-106.4px;--y:124px" x="108.4" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:5;--x:-133px;--y:124px" x="135" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:6;--x:-133px;--y:124px" x="161.60000000000002" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:7;--x:-159.60000000000002px;--y:124px" x="188.20000000000002" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:8;--x:-186.20000000000002px;--y:124px" x="214.8" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:9;--x:-212.8px;--y:124px" x="241.4" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:10;--x:-239.4px;--y:124px" x="268" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:11;--x:-266px;--y:124px" x="294.6" y="2" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:12;--x:0px;--y:97px" x="2" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:13;--x:-26.6px;--y:97px" x="28.6" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:14;--x:-53.2px;--y:97px" x="55.2" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:15;--x:-79.80000000000001px;--y:97px" x="81.80000000000001" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:16;--x:-106.4px;--y:97px" x="108.4" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:17;--x:-133px;--y:97px" x="135" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:18;--x:-133px;--y:97px" x="161.60000000000002" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:19;--x:-159.60000000000002px;--y:97px" x="188.20000000000002" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:20;--x:-186.20000000000002px;--y:97px" x="214.8" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:21;--x:-212.8px;--y:97px" x="241.4" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:22;--x:-239.4px;--y:97px" x="268" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:23;--x:-266px;--y:97px" x="294.6" y="29" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:24;--x:0px;--y:70px" x="2" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:25;--x:-26.6px;--y:70px" x="28.6" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:26;--x:-53.2px;--y:70px" x="55.2" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:27;--x:-79.80000000000001px;--y:70px" x="81.80000000000001" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:28;--x:-106.4px;--y:70px" x="108.4" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:29;--x:-133px;--y:70px" x="135" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:30;--x:-133px;--y:70px" x="161.60000000000002" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:31;--x:-159.60000000000002px;--y:70px" x="188.20000000000002" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:32;--x:-186.20000000000002px;--y:70px" x="214.8" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:33;--x:-212.8px;--y:70px" x="241.4" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:34;--x:-239.4px;--y:70px" x="268" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:35;--x:-266px;--y:70px" x="294.6" y="56" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:36;--x:0px;--y:43px" x="2" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:37;--x:-26.6px;--y:43px" x="28.6" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:38;--x:-53.2px;--y:43px" x="55.2" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:39;--x:-79.80000000000001px;--y:43px" x="81.80000000000001" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:40;--x:-106.4px;--y:43px" x="108.4" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:41;--x:-133px;--y:43px" x="135" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:42;--x:-133px;--y:43px" x="161.60000000000002" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:43;--x:-159.60000000000002px;--y:43px" x="188.20000000000002" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:44;--x:-186.20000000000002px;--y:43px" x="214.8" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:45;--x:-212.8px;--y:43px" x="241.4" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:46;--x:-239.4px;--y:43px" x="268" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="light long" style="--i:47;--x:-266px;--y:43px" x="294.6" y="83" width="22" height="20" rx="3"></rect>
+                <rect class="short" x="2" y="126" width="22" height="20" rx="3"></rect>
+                <rect class="short" x="28.6" y="126" width="22" height="20" rx="3"></rect>
               </svg>
-              <h3><a href="/faster-ghc/">Optimizing a <span class="whole">6LoWPAN-GHC</span> compressor</a></h3>
-              <p>Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.</p>
+              <h3><a href="/schc/">How SCHC works on IEEE 802.15.4</a></h3>
+              <p>48 bytes of headers become 2, but both sides have to store the same rules.</p>
             </li>
             <li class="yellow">
               <svg viewBox="0 0 320 150" aria-hidden="true">
@@ -116,97 +149,109 @@
                 <rect x="58.95275590551181" y="5" width="101.30708661417323" height="60" rx="3"></rect>
                 <rect x="162.25984251968504" y="5" width="18.15748031496063" height="60" rx="3"></rect>
                 <rect class="light" x="182.41732283464566" y="5" width="136.58267716535434" height="60" rx="3"></rect>
-                <rect x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
-                <rect x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
-                <rect x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
-                <rect class="light" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:1.00" x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:20.50" x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:98px;--grow:1.14" x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
+                <rect class="light fit" style="--x:101px;--grow:0.58" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
               </svg>
               <h3><a href="/6lowpan/">How 6LoWPAN works</a></h3>
               <p>48 bytes of headers become 9, so that more data fits in a radio frame of 127 bytes.</p>
             </li>
             <li class="orange">
               <svg viewBox="0 0 320 150" aria-hidden="true">
-                <rect x="1" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="91" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="91" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="91" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="91" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="91" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="106" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="106" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="106" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="106" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="106" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="121" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="121" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="121" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="121" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="121" width="24" height="12" rx="2"></rect>
-                <rect x="1" y="136" width="24" height="12" rx="2"></rect>
-                <rect x="28" y="136" width="24" height="12" rx="2"></rect>
-                <rect x="55" y="136" width="24" height="12" rx="2"></rect>
-                <rect x="82" y="136" width="24" height="12" rx="2"></rect>
-                <rect x="109" y="136" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="241" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="268" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="295" y="1" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="241" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="268" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="295" y="16" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="241" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="268" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="295" y="31" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="241" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="268" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="295" y="46" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="241" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="268" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="295" y="61" width="24" height="12" rx="2"></rect>
-                <rect x="187" y="76" width="24" height="12" rx="2"></rect>
-                <rect x="214" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:0;--x:186px;--y:0px" x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:1;--x:159px;--y:0px" x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:2;--x:159px;--y:0px" x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:3;--x:132px;--y:0px" x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:4;--x:132px;--y:0px" x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:5;--x:240px;--y:-15px" x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:6;--x:240px;--y:-15px" x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:7;--x:213px;--y:-15px" x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:8;--x:213px;--y:-15px" x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:9;--x:186px;--y:-15px" x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:10;--x:186px;--y:-15px" x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:11;--x:159px;--y:-15px" x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:12;--x:159px;--y:-15px" x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:13;--x:159px;--y:-15px" x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:14;--x:132px;--y:-15px" x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:15;--x:267px;--y:-30px" x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:16;--x:240px;--y:-30px" x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:17;--x:240px;--y:-30px" x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:18;--x:213px;--y:-30px" x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:19;--x:78px;--y:-15px" x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:20;--x:186px;--y:-30px" x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:21;--x:186px;--y:-30px" x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:22;--x:159px;--y:-30px" x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:23;--x:159px;--y:-30px" x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:24;--x:132px;--y:-30px" x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:25;--x:267px;--y:-45px" x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:26;--x:267px;--y:-45px" x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:27;--x:240px;--y:-45px" x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:28;--x:105px;--y:-30px" x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:29;--x:78px;--y:-30px" x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:30;--x:213px;--y:-45px" x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:31;--x:186px;--y:-45px" x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:32;--x:186px;--y:-45px" x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:33;--x:159px;--y:-45px" x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:34;--x:159px;--y:-45px" x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:35;--x:267px;--y:-60px" x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:36;--x:267px;--y:-60px" x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:37;--x:240px;--y:-60px" x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:38;--x:105px;--y:-45px" x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:39;--x:105px;--y:-45px" x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:40;--x:213px;--y:-60px" x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:41;--x:213px;--y:-60px" x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:42;--x:186px;--y:-60px" x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:43;--x:186px;--y:-60px" x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:44;--x:159px;--y:-60px" x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:45;--x:294px;--y:-75px" x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:46;--x:267px;--y:-75px" x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:47;--x:132px;--y:-60px" x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:48;--x:105px;--y:-60px" x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:49;--x:105px;--y:-60px" x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="76" width="24" height="12" rx="2"></rect>
                 <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
               </svg>
               <h3><a href="/6lowpan-ghc/">How <span class="whole">6LoWPAN-GHC</span> works</a></h3>
               <p>It also shortens what 6LoWPAN leaves alone. I measured when that saves energy.</p>
+            </li>
+            <li class="green">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="light" style="--grow:1.00;--i:0" x="2" y="2" width="316" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:3.89;--i:4" x="2" y="27" width="81.20336179448688" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:4.47;--i:8" x="2" y="52" width="70.74324724870203" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:5.73;--i:12" x="2" y="77" width="55.119546406341136" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:6.17;--i:16" x="2" y="102" width="51.21588725176169" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:9.02;--i:20" x="2" y="127" width="35.015097478654134" height="19" rx="3"></rect>
+              </svg>
+              <h3><a href="/faster-ghc/">Optimizing a <span class="whole">6LoWPAN-GHC</span> compressor</a></h3>
+              <p>Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.</p>
             </li>
             <li class="pink">
               <svg viewBox="0 0 320 150" aria-hidden="true">
@@ -219,6 +264,7 @@
                 <circle class="light" cx="120" cy="130" r="13"></circle>
                 <circle class="light" cx="200" cy="130" r="13"></circle>
                 <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
               </svg>
               <h3><a href="/rpl/">How RPL works</a></h3>
               <p>How every small radio finds out which neighbour should pass on its packets.</p>

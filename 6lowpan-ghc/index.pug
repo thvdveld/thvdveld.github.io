@@ -158,6 +158,68 @@ mixin gauge(value, colour)
     span.gauge(class=colour aria-hidden="true")
       i(style=`--from:${Math.min(value, 0)};--to:${Math.max(value, 0)}`)
 
+-
+  // The packet of the steps, seen from the sender: [title, text]
+  const packing = [
+    [t('12 new bytes', '12 nieuwe bytes', '12 octets inédits'), t('Nothing to gain here. They are copied, after a code that says how many there are: 13 bytes.', 'Hier valt niets te winnen. Ze worden gekopieerd, na een code die zegt hoeveel het er zijn: 13 bytes.', 'Rien à gagner ici. Ils sont copiés, après un code qui dit combien ils sont : 13 octets.')],
+    [t('The address of the sender', 'Het adres van de afzender', 'L’adresse de l’expéditeur'), t('The receiver already has it, from the IPv6 header. Two bytes say where to find it.', 'De ontvanger heeft het al, uit de IPv6-header. Twee bytes zeggen waar het staat.', 'Le destinataire l’a déjà, grâce à l’en-tête IPv6. Deux octets disent où la trouver.')],
+    [t('8 new bytes', '8 nieuwe bytes', '8 octets inédits'), t('Copied again, with one byte in front.', 'Weer gekopieerd, met één byte ervoor.', 'Copiés de nouveau, avec un octet devant.')],
+    [t('9 zeros', '9 nullen', '9 zéros'), t('One byte is enough for the whole row.', 'Eén byte is genoeg voor de hele rij.', 'Un seul octet suffit pour toute la série.')],
+    [t('The end of the receiver’s address', 'Het einde van het adres van de ontvanger', 'La fin de l’adresse du destinataire'), t('The receiver knows its own address. Two bytes point to these five.', 'De ontvanger kent zijn eigen adres. Twee bytes verwijzen naar deze vijf.', 'Le destinataire connaît sa propre adresse. Deux octets renvoient à ces cinq-là.')],
+  ];
+  const squeezed = steps.map((step, i) => ({ colour: step[1], pieces: [{ bytes: split(step[3]), title: step[2], text: step[5] }], fields: [{ colour: step[1], bytes: split(step[4]), title: packing[i][0], text: packing[i][1] }] }));
+
+-
+  // The tool for your own bytes. ghc.js reads this: the texts, and the examples as [format, data, sender, receiver]
+  const lab = {
+    words: {
+      shorter: t('{from} bytes become {to}. That is {percent}% shorter.', '{from} bytes worden er {to}. Dat is {percent}% korter.', '{from} octets deviennent {to}. C’est {percent}\u00a0% de moins.'),
+      longer: t('{from} bytes become {to}. GHC makes this longer, so it is better to send it as it is.', '{from} bytes worden er {to}. GHC maakt dit langer, dus verstuur je het beter zoals het is.', '{from} octets deviennent {to}. GHC allonge ces données\u00a0: mieux vaut les envoyer telles quelles.'),
+      // One byte always needs a code in front
+      single: t('1 byte becomes 2. GHC makes this longer, so it is better to send it as it is.', '1 byte wordt er 2. GHC maakt dit langer, dus verstuur je het beter zoals het is.', '1 octet devient 2. GHC allonge ces données\u00a0: mieux vaut les envoyer telles quelles.'),
+      equal: t('{from} bytes stay {to}. GHC gains nothing here.', '{from} bytes blijven er {to}. GHC wint hier niets.', '{from} octets restent {to}. GHC ne gagne rien ici.'),
+      empty: t('Type some bytes to start.', 'Typ enkele bytes om te beginnen.', 'Tapez quelques octets pour commencer.'),
+      hex: t('Use only the digits 0 to 9 and the letters a to f, or choose “Text”.', 'Gebruik alleen de cijfers 0 tot 9 en de letters a tot f, of kies “Tekst”.', 'Utilisez seulement les chiffres 0 à 9 et les lettres a à f, ou choisissez «\u00a0Texte\u00a0».'),
+      half: t('The last byte is not complete: every byte has two digits.', 'De laatste byte is niet volledig: elke byte heeft twee cijfers.', 'Le dernier octet est incomplet\u00a0: chaque octet a deux chiffres.'),
+      long: t('This tool takes at most 512 bytes.', 'Hier passen hoogstens 512 bytes.', 'Cet outil accepte au plus 512 octets.'),
+      address: t('That is not an IPv6 address. Try fe80::1.', 'Dat is geen IPv6-adres. Probeer fe80::1.', 'Ce n’est pas une adresse IPv6. Essayez fe80::1.'),
+      copy: t('Copy {n} bytes', 'Kopieer {n} bytes', 'Copier {n} octets'),
+      copyOne: t('Copy 1 byte', 'Kopieer 1 byte', 'Copier 1 octet'),
+      repeat: t('Repeat {n} bytes', 'Herhaal {n} bytes', 'Répéter {n} octets'),
+      zeros: t('Write {n} zeros', 'Schrijf {n} nullen', 'Écrire {n} zéros'),
+      copyText: t('Nothing to gain here. Sent as it is, after one byte that gives the number.', 'Hier valt niets te winnen. Gewoon verstuurd, na één byte met het aantal.', 'Rien à gagner ici. Envoyé tel quel, après un octet qui donne le nombre.'),
+      zerosText: t('One byte is enough for the whole row.', 'Eén byte is genoeg voor de hele rij.', 'Un seul octet suffit pour toute la série.'),
+      repeatText: t('These start {distance} bytes back, in {place}.', 'Ze beginnen {distance} bytes terug, in {place}.', 'Ils commencent {distance} octets plus tôt, dans {place}.'),
+      places: {
+        sender: t('the address of the sender', 'het adres van de afzender', 'l’adresse de l’expéditeur'),
+        receiver: t('the address of the receiver', 'het adres van de ontvanger', 'l’adresse du destinataire'),
+        fixed: t('the 16 fixed bytes from RFC 7400', 'de 16 vaste bytes uit RFC 7400', 'les 16 octets fixes du RFC 7400'),
+        packet: t('the packet itself', 'het pakket zelf', 'le paquet même'),
+      },
+    },
+    examples: [
+      ['hex', '9b 02 58 7d 01 80 00 f1 05 12 00 80 20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 33 44 06 14 00 80 f1 00 fe 80 00 00 00 00 00 00 00 00 00 ff fe 00 11 22', '2002:db8::ff:fe00:3344', '2002:db8::ff:fe00:1122'],
+      ['hex', '87 00 a7 68 00 00 00 00 fe 80 00 00 00 00 00 00 02 1c da ff fe 00 30 23 01 01 3b d3 00 00 00 00 1f 02 00 00 00 00 00 06 00 1c da ff fe 00 20 24', '2002:db8::ff:fe00:3bd3', 'fe80::21c:daff:fe00:3023'],
+      ['text', '{"temp":21.5,"temp_min":19.0,"temp_max":23.5}', 'fe80::1', 'fe80::2'],
+      ['hex', '3f a9 c4 1e 77 d2 58 0b e6 91 4a bd 23 f8 6c 05 9e d1 37 82 c9 5b f4 16', 'fe80::1', 'fe80::2'],
+    ],
+  };
+  const exampleNames = [t('RPL message (DAO)', 'RPL-bericht (DAO)', 'Message RPL (DAO)'), t('Looking for a neighbour (NDP)', 'Een buur zoeken (NDP)', 'Recherche d’un voisin (NDP)'), t('A measurement, as text', 'Een meting, als tekst', 'Une mesure, en texte'), t('Random bytes, like encrypted data', 'Willekeurige bytes, zoals versleutelde data', 'Octets aléatoires, comme des données chiffrées')];
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['why-something-generic', t('Why something generic?', 'Waarom iets algemeens?', 'Pourquoi une méthode générale ?')],
+    ['three-tricks', t('Three tricks', 'Drie trucs', 'Trois astuces')],
+    ['a-real-packet', t('A real packet', 'Een echt pakket', 'Un vrai paquet')],
+    ['does-compression-always-save-energy', t('Does compression always save energy?', 'Bespaart compressie altijd energie?', 'Moins d’octets, toujours moins d’énergie ?')],
+    ['four-packets-two-radios', t('Four packets, two radios', 'Vier pakketten, twee radio’s', 'Quatre paquets, deux radios')],
+    ['what-does-this-mean-for-a-battery', t('What does this mean for a battery?', 'Wat betekent dit voor een batterij?', 'Et pour une pile ?')],
+    ['compress-it-yourself', t('Now compress it yourself', 'Comprimeer het nu zelf', 'À vous de compresser')],
+    ['try-your-own-bytes', t('Try your own bytes', 'Probeer je eigen bytes', 'Essayez vos propres octets')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
 html(lang=page)
   +head(title, description, path, 'article', structuredData)
   body
@@ -166,15 +228,23 @@ html(lang=page)
       section.hero.wrap
         h1= t('6LoWPAN-GHC: shorter packets of any kind', '6LoWPAN-GHC: kortere pakketten van elke soort', '6LoWPAN-GHC : raccourcir tous les paquets')
         p.lead= t('Small radios should send as little as possible. 6LoWPAN already shortens the IPv6 and UDP headers. Generic Header Compression (GHC) also shortens what comes after them. With Diana Deac I built it in Rust, on top of smoltcp, and measured when it pays off.', 'Kleine radio’s versturen best zo weinig mogelijk. 6LoWPAN verkort al de IPv6- en UDP-headers. Generic Header Compression (GHC) verkort ook wat erna komt. Samen met Diana Deac bouwde ik het in Rust, boven op smoltcp, en mat ik wanneer het loont.', 'Une petite radio doit envoyer le moins possible. 6LoWPAN raccourcit déjà les en-têtes IPv6 et UDP. Generic Header Compression (GHC) raccourcit aussi ce qui les suit. Avec Diana Deac, je l’ai développé en Rust, sur smoltcp, et j’ai mesuré quand il est rentable.')
+        +contents
+      +whereAmI
+
+      +summary([
+        t('The example from RFC 7400 goes from 50 bytes to 27.', 'Het voorbeeld uit RFC 7400 gaat van 50 bytes naar 27.', 'L’exemple du RFC 7400 passe de 50 octets à 27.'),
+        t('Shorter is not always cheaper. In our paper, GHC cost 26% more energy for one DIO on a fast radio, and 22% less on a slow one.', 'Korter is niet altijd zuiniger. In onze paper kostte GHC voor één DIO 26% meer energie op een snelle radio, en 22% minder op een trage.', 'Plus court ne veut pas toujours dire moins d’énergie. Dans notre article, GHC coûtait pour un DIO 26\u00a0% d’énergie en plus sur une radio rapide, et 22\u00a0% en moins sur une radio lente.'),
+        t('With the fastest compressor I have now, I estimate that it saves about 13% on the fast radio too.', 'Met de snelste compressor die ik nu heb, schat ik dat het ook op de snelle radio zo’n 13% bespaart.', 'Avec mon compresseur le plus rapide à ce jour, j’estime qu’il économise aussi environ 13\u00a0% sur la radio rapide.'),
+      ])
 
       section.wrap
-        h2= t('Why something generic?', 'Waarom iets algemeens?', 'Pourquoi une méthode générale ?')
+        +heading('why-something-generic')
         p= t('6LoWPAN knows every field of an IPv6 header, so it knows what it can leave out. For what comes after the headers it has no such rules, and writing them for every protocol would never end.', '6LoWPAN kent elk veld van een IPv6-header, en weet dus wat het kan weglaten. Voor wat na de headers komt, heeft het zulke regels niet, en ze voor elk protocol schrijven zou nooit eindigen.', '6LoWPAN connaît chaque champ d’un en-tête IPv6, et sait donc ce qu’il peut omettre. Pour ce qui suit les en-têtes, il n’a pas de telles règles, et les écrire pour chaque protocole n’aurait pas de fin.')
         p= t('GHC does not need to know the protocol. It only looks at the bytes, and uses three tricks that work for almost any packet.', 'GHC hoeft het protocol niet te kennen. Het kijkt alleen naar de bytes, en gebruikt drie trucs die voor bijna elk pakket werken.', 'GHC n’a pas besoin de connaître le protocole. Il regarde seulement les octets, et utilise trois astuces qui marchent pour presque tous les paquets.')
 
       section.ruled
         .wrap
-          h2= t('Three tricks', 'Drie trucs', 'Trois astuces')
+          +heading('three-tricks')
           p= t('Each trick puts a code in the packet, shown with a dark border. The standard lists what every code means, so the receiver can undo it.', 'Elke truc zet een code in het pakket, hier met een donkere rand. In de standaard staat wat elke code betekent, dus kan de ontvanger alles terugdraaien.', 'Chaque astuce met un code dans le paquet, ici avec un bord foncé. Le standard dit ce que chaque code signifie : le destinataire peut donc tout reconstituer.')
           ol.tricks
             each trick in tricks
@@ -193,7 +263,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('A real packet', 'Een echt pakket', 'Un vrai paquet')
+          +heading('a-real-packet')
           p
             | #{t('This is a message of the routing protocol', 'Dit is een bericht van het routeringsprotocol', 'Voici un message du protocole de routage')}
             |
@@ -261,7 +331,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Does compression always save energy?', 'Bespaart compressie altijd energie?', 'Moins d’octets, toujours moins d’énergie ?')
+          +heading('does-compression-always-save-energy')
           p= t('Not always. Sending fewer bytes saves energy, but the sender first has to search the packet for zeros and repeats, and that costs energy too.', 'Niet altijd. Minder bytes versturen bespaart energie, maar de afzender moet het pakket eerst doorzoeken op nullen en herhalingen, en dat kost ook energie.', 'Pas toujours. Envoyer moins d’octets économise de l’énergie, mais l’expéditeur doit d’abord chercher les zéros et les répétitions dans le paquet, et cela en coûte aussi.')
           p= t('A fast radio has sent the packet in an instant, so there is little to save, and the search has to be fast. A slow radio is busy 25 times longer, and then even a slow search is worth it.', 'Een snelle radio heeft het pakket in een oogwenk verstuurd, dus valt er weinig te besparen, en moet het zoeken snel gaan. Een trage radio is 25 keer langer bezig, en dan loont zelfs traag zoeken.', 'Une radio rapide envoie le paquet en un instant : il y a peu à économiser, et la recherche doit être rapide. Une radio lente met 25 fois plus de temps, et même une recherche lente en vaut alors la peine.')
           dl.verdicts
@@ -284,7 +354,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Four packets, two radios', 'Vier pakketten, twee radio’s', 'Quatre paquets, deux radios')
+          +heading('four-packets-two-radios')
           p= t('We compressed the four control packets of RPL. They hold addresses and many zeros, so they shrink well. Ordinary data usually shrinks less.', 'We comprimeerden de vier controlepakketten van RPL. Daarin staan adressen en veel nullen, dus ze worden flink kleiner. Gewone data krimpt meestal minder.', 'Nous avons compressé les quatre paquets de contrôle de RPL. Ils contiennent des adresses et beaucoup de zéros, et se réduisent donc bien. Les données ordinaires se réduisent en général moins.')
           ul.legend
             li.grey #[i] #{t('paper', 'paper', 'article')}
@@ -312,7 +382,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('What does this mean for a battery?', 'Wat betekent dit voor een batterij?', 'Et pour une pile ?')
+          +heading('what-does-this-mean-for-a-battery')
           p= t('Suppose a node runs on a coin cell. To save energy, it sleeps, and only wakes up at agreed times to listen. GHC makes the sending cheaper, but not the listening.', 'Stel dat een toestel op een knoopcel werkt. Om energie te sparen slaapt het, en wordt het alleen op afgesproken momenten wakker om te luisteren. GHC maakt het versturen goedkoper, maar niet het luisteren.', 'Supposons qu’un nœud fonctionne sur une pile bouton. Pour économiser l’énergie, il dort et ne se réveille qu’à des moments convenus pour écouter. GHC rend l’envoi moins cher, mais pas l’écoute.')
           ul.legend
             each part in budget
@@ -354,15 +424,68 @@ html(lang=page)
 
       section.ruled
         .wrap
+          +heading('compress-it-yourself')
+          p= t('This is the packet of 50 bytes again, now from the side of the sender. Point at a part to see which trick fits, and click to use it.', 'Dit is opnieuw het pakket van 50 bytes, nu langs de kant van de afzender. Wijs een deel aan om te zien welke truc past, en klik om hem te gebruiken.', 'Voici de nouveau le paquet de 50 octets, cette fois du côté de l’expéditeur. Pointez une partie pour voir quelle astuce convient, et cliquez pour l’utiliser.')
+          +squeeze(squeezed)
+
+      section.ruled
+        .wrap
+          +heading('try-your-own-bytes')
+          p= t('Choose an example, or type a packet of your own. This makes the same choices as my compressor in Rust: for 6,043 test packets, the two gave exactly the same bytes. What you type stays in your browser.', 'Kies een voorbeeld, of typ zelf een pakket. Dit maakt dezelfde keuzes als mijn compressor in Rust: voor 6.043 testpakketten gaven beide exact dezelfde bytes. Wat je typt, blijft in je browser.', 'Choisissez un exemple, ou tapez votre propre paquet. L’outil fait les mêmes choix que mon compresseur en Rust\u00a0: pour 6\u00a0043 paquets de test, les deux ont donné exactement les mêmes octets. Ce que vous tapez reste dans votre navigateur.')
+          noscript: p= t('This tool needs JavaScript.', 'Dit werkt alleen met JavaScript.', 'Cet outil nécessite JavaScript.')
+          .lab.explained(hidden data-lab=JSON.stringify(lab))
+            .inputs
+              label
+                span= t('Example', 'Voorbeeld', 'Exemple')
+                select(name="example" autocomplete="off")
+                  each name, i in exampleNames
+                    option(value=i)= name
+                  option(value="own")= t('My own bytes', 'Mijn eigen bytes', 'Mes propres octets')
+              label
+                span= t('Written as', 'Geschreven als', 'Écrit en')
+                select(name="format" autocomplete="off")
+                  option(value="hex")= t('Hexadecimal', 'Hexadecimaal', 'Hexadécimal')
+                  option(value="text")= t('Text', 'Tekst', 'Texte')
+              label
+                span= t('Address of the sender', 'Adres van de afzender', 'Adresse de l’expéditeur')
+                input(name="sender" type="text" autocomplete="off" autocapitalize="off" spellcheck="false")
+              label
+                span= t('Address of the receiver', 'Adres van de ontvanger', 'Adresse du destinataire')
+                input(name="receiver" type="text" autocomplete="off" autocapitalize="off" spellcheck="false")
+              label.long
+                span= t('What comes after the headers', 'Wat na de headers komt', 'Ce qui suit les en-têtes')
+                textarea(name="data" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false")
+            p.told(aria-live="polite")
+            .result
+              p.what= t('The packet', 'Het pakket', 'Le paquet')
+              .bytes
+              p.what= t('What is sent', 'Wat verstuurd wordt', 'Ce qui est envoyé')
+              .bytes
+              ul.legend
+                li.green #[i] #{t('copied', 'gekopieerd', 'copié')}
+                li.pink #[i] #{t('repeated', 'herhaald', 'répété')}
+                li.blue #[i] #{t('zeros', 'nullen', 'zéros')}
+
+      section.ruled
+        .wrap
           h2= t('Read more', 'Meer lezen', 'En savoir plus')
           p= t('The paper has all the measurements. The code is public, but it is not part of the official smoltcp.', 'In de paper staan alle metingen. De code is openbaar, maar zit niet in de officiële smoltcp.', 'L’article contient toutes les mesures. Le code est public, mais ne fait pas partie de la version officielle de smoltcp.')
           .actions
             a.button(href=paper)= t('Read the paper', 'Lees de paper', 'Lire l’article')
             a(href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc")= t('See the code', 'Bekijk de code', 'Voir le code')
-            +others('6lowpan-ghc')
 
       +references([[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], [scheduler, 'Traffic Aware Scheduler for Time-Slotted Channel-Hopping-Based IPv6 Wireless Sensor Networks', 'D. Deac, E. Teshome, R. Van Glabbeek, V. Dobrota, A. Braeken, K. Steenhaut. Sensors, 2022'], 7400, 6282, 6550, 8180])
 
+      +respond
+
+      +next([
+        ['faster-ghc', t('The compressor from the paper was slow. These four ideas made it nine times faster.', 'De compressor uit de paper was traag. Deze vier ideeën maakten hem negen keer sneller.', 'Le compresseur de l’article était lent. Ces quatre idées l’ont rendu neuf fois plus rapide.')],
+        ['rpl', t('The packets in this article are RPL messages. This is what the radios use them for.', 'De pakketten in dit artikel zijn RPL-berichten. Hiervoor gebruiken de radio’s ze.', 'Les paquets de cet article sont des messages RPL. Voici à quoi ils servent aux radios.')],
+      ])
+
     +scripts
+    script(src="/sections.js")
+    script(src="/squeeze.js")
     script(src="/tips.js")
+    script(src="/ghc.js")
     script(src="/steps.js")

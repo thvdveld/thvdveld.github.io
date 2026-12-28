@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Optimiser un compresseur 6LoWPAN-GHC en Rust</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="Trouver les octets répétés sans chercher partout : comment un compresseur en Rust est passé de 104 587 à 11 589 cycles, étape par étape.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/faster-ghc/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/faster-ghc/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/faster-ghc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/fr/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="Optimiser un compresseur 6LoWPAN-GHC en Rust">
     <meta property="og:description" content="Trouver les octets répétés sans chercher partout : comment un compresseur en Rust est passé de 104 587 à 11 589 cycles, étape par étape.">
     <meta property="og:url" content="https://thvdveld.be/fr/faster-ghc/">
     <meta property="og:locale" content="fr_BE">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/faster-ghc-fr.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="Optimiser un compresseur 6LoWPAN-GHC">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/faster-ghc/#article","url":"https://thvdveld.be/fr/faster-ghc/","headline":"Optimiser un compresseur 6LoWPAN-GHC en Rust","description":"Trouver les octets répétés sans chercher partout : comment un compresseur en Rust est passé de 104 587 à 11 589 cycles, étape par étape.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","LZ77","Rust","Cortex-M4"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/faster-ghc/#article","url":"https://thvdveld.be/fr/faster-ghc/","headline":"Optimiser un compresseur 6LoWPAN-GHC en Rust","description":"Trouver les octets répétés sans chercher partout : comment un compresseur en Rust est passé de 104 587 à 11 589 cycles, étape par étape.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/faster-ghc-fr.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","LZ77","Rust","Cortex-M4"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
-            <li><a href="/fr/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
-            <li><a href="/fr/faster-ghc/" aria-current="page"><b>Optimiser GHC</b><span>De la force brute à la table de hachage</span></a></li>
-            <li><a href="/fr/rpl/"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
-          </ul>
-        </details><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a>
-      </nav>
+      <nav><a href="/fr/#blog" aria-current="true">Blog</a><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Langue"><a href="/nl/faster-ghc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/faster-ghc/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/faster-ghc/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
         <button class="theme" type="button" aria-label="Version sombre">
@@ -71,9 +58,55 @@
       <section class="hero wrap">
         <h1>Optimiser un compresseur 6LoWPAN-GHC</h1>
         <p class="lead">GHC raccourcit les paquets en renvoyant à des octets que le destinataire possède déjà. Les trouver coûtait 104 587 cycles à mon premier compresseur, pour un paquet de 92 octets. L’actuel en demande 11 589, pour un résultat de la même taille.</p>
+        <p class="minutes" data-words="{n} minutes de lecture"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">Dans cet article</p>
+          <ol>
+            <li><a href="#where-was-the-time-going">Où passait le temps ?</a></li>
+            <li><a href="#one-search-up-close">Une recherche vue de près</a></li>
+            <li><a href="#idea-1-search-for-pairs-of-bytes">Idée 1 : chercher des paires d’octets</a></li>
+            <li><a href="#idea-2-stop-when-nothing-can-be-better">Idée 2 : s’arrêter quand rien ne peut être meilleur</a></li>
+            <li><a href="#idea-3-compare-four-bytes-at-a-time">Idée 3 : comparer quatre octets à la fois</a></li>
+            <li><a href="#idea-4-keep-a-hash-table-of-pairs">Idée 4 : tenir une table de hachage des paires</a></li>
+            <li><a href="#the-first-version-had-a-bug">La première version avait un bug</a></li>
+            <li><a href="#what-it-gained-and-what-it-costs">Ce qu’on y gagne, et ce que cela coûte</a></li>
+            <li><a href="#beyond-ghc">Au-delà de GHC</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </nav>
+      </section>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">Dans cet article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#where-was-the-time-going">Où passait le temps ?</a></li>
+            <li><a href="#one-search-up-close">Une recherche vue de près</a></li>
+            <li><a href="#idea-1-search-for-pairs-of-bytes">Idée 1 : chercher des paires d’octets</a></li>
+            <li><a href="#idea-2-stop-when-nothing-can-be-better">Idée 2 : s’arrêter quand rien ne peut être meilleur</a></li>
+            <li><a href="#idea-3-compare-four-bytes-at-a-time">Idée 3 : comparer quatre octets à la fois</a></li>
+            <li><a href="#idea-4-keep-a-hash-table-of-pairs">Idée 4 : tenir une table de hachage des paires</a></li>
+            <li><a href="#the-first-version-had-a-bug">La première version avait un bug</a></li>
+            <li><a href="#what-it-gained-and-what-it-costs">Ce qu’on y gagne, et ce que cela coûte</a></li>
+            <li><a href="#beyond-ghc">Au-delà de GHC</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="encore {n} min"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>En bref</h2>
+        <ul>
+          <li>Quatre changements à la recherche font passer un paquet de 104 587 cycles à 11 589, neuf fois moins. Le résultat garde la même taille.</li>
+          <li>Le prix est la mémoire : 1 016 octets de pile au lieu de 128, et environ 4,3 ko de flash en plus.</li>
+          <li>J’ai compté les cycles dans un émulateur du Cortex-M4, pas sur du vrai matériel.</li>
+        </ul>
       </section>
       <section class="wrap">
-        <h2>Où passait le temps ?</h2>
+        <h2 id="where-was-the-time-going">Où passait le temps ?</h2>
         <p><a href="/fr/6lowpan-ghc/">Generic Header Compression</a>
 remplace les octets déjà apparus par une référence : une distance et une longueur, par exemple 16 octets pris 48 octets plus tôt. Cette référence prend un ou deux octets, parfois quelques-uns de plus.
         </p>
@@ -137,7 +170,7 @@ remplace les octets déjà apparus par une référence : une distance et une lo
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Une recherche vue de près</h2>
+          <h2 id="one-search-up-close">Une recherche vue de près</h2>
           <p>Le paquet est un DIO du
             <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>. Supposons que le compresseur a traité les 60 premiers octets. Les 16 suivants forment une adresse IPv6 :
           </p>
@@ -147,7 +180,7 @@ remplace les octets déjà apparus par une référence : une distance et une lo
             </div>
           </div>
           <p>Il peut renvoyer à ces 60 octets, et à un dictionnaire de 48 octets connu des deux côtés : les deux adresses de l’en-tête IPv6, et 16 octets fixés par le RFC. Cela donne 108 points de départ possibles.</p>
-          <div class="player" data-last="3">
+          <div class="player" data-last="3" data-search="[&quot;Rien de pareil à partir d’ici.&quot;,&quot;1 octet est identique à partir d’ici.&quot;,&quot;{n} octets sont identiques à partir d’ici.&quot;,&quot;Le plus long jusqu’ici : {n}.&quot;]">
             <ol class="captions" aria-live="polite">
               <li data-show="0"><b>108 endroits</b> 
 La première version compare à partir de chacun d’eux.
@@ -189,12 +222,13 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
               <div class="bytes"><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i>
               </div>
             </div>
+            <p class="told" aria-live="polite">Ou cherchez vous-même : pointez ou touchez un octet pour comparer à partir de là.</p>
           </div>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idée 1 : chercher des paires d’octets</h2>
+          <h2 id="idea-1-search-for-pairs-of-bytes">Idée 1 : chercher des paires d’octets</h2>
           <div class="idea">
             <div>
               <p>Un seul octet est une mauvaise clé de recherche, et <code class="byte">00</code> est la pire : dans l’exemple présenté ici, 42 des 82 octets précédents valent <code class="byte">00</code>. Une paire d’octets est bien moins fréquente, et il reste donc moins de candidats à comparer.</p>
@@ -228,7 +262,7 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idée 2 : s’arrêter quand rien ne peut être meilleur</h2>
+          <h2 id="idea-2-stop-when-nothing-can-be-better">Idée 2 : s’arrêter quand rien ne peut être meilleur</h2>
           <div class="idea">
             <div>
               <p>La première version parcourt toujours tout l’historique, même après une répétition parfaite. La nouvelle cherche à reculons, de l’octet le plus proche au plus lointain. Une répétition plus lointaine n’a jamais un code plus court : elle doit donc être plus longue pour gagner.</p>
@@ -260,7 +294,7 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idée 3 : comparer quatre octets à la fois</h2>
+          <h2 id="idea-3-compare-four-bytes-at-a-time">Idée 3 : comparer quatre octets à la fois</h2>
           <div class="idea">
             <div>
               <p>Un Cortex-M4 a des registres de 32 bits, et en comparer deux prend le même temps, qu’ils contiennent un octet ou quatre.</p>
@@ -318,7 +352,7 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idée 4 : tenir une table de hachage des paires</h2>
+          <h2 id="idea-4-keep-a-hash-table-of-pairs">Idée 4 : tenir une table de hachage des paires</h2>
           <div class="idea">
             <div>
               <p>Jusqu’ici, la recherche parcourt toujours l’historique, seulement plus vite. Le compresseur peut aussi noter pendant son travail où chaque paire est apparue, et retrouver ces positions directement.</p>
@@ -530,7 +564,7 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>La première version avait un bug</h2>
+          <h2 id="the-first-version-had-a-bug">La première version avait un bug</h2>
           <p>En réécrivant le code, j’ai découvert que la première version pouvait produire des paquets qui se décompressent mal. Une répétition de 18 octets suffit :</p>
           <pre class="source-code" tabindex="0" lang="en"><code><span class="keyword">let</span> na = (<span class="number">18</span> - <span class="number">2</span>) / <span class="number">8</span>;           <span class="comment">// 2, but the format has one bit for it</span>
 <span class="keyword">let</span> code = <span class="number">0b1010_0000</span> | na &lt;&lt; <span class="number">4</span>; <span class="comment">// 2 &lt;&lt; 4 = 0b0010_0000: already set!</span></code></pre>
@@ -540,7 +574,7 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Ce qu’on y gagne, et ce que cela coûte</h2>
+          <h2 id="what-it-gained-and-what-it-costs">Ce qu’on y gagne, et ce que cela coûte</h2>
           <p>La version de l’article, à côté de celle avec la table de hachage :</p>
           <dl class="gains">
             <div>
@@ -1015,21 +1049,137 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Au-delà de GHC</h2>
+          <h2 id="beyond-ghc">Au-delà de GHC</h2>
           <p>GHC est un petit membre de la famille LZ77, qui comprend aussi la compression des fichiers zip. Ces compresseurs utilisent le même genre de table de hachage avec des listes chaînées, avec bien plus de mémoire à y consacrer.</p>
-          <div class="actions"><a class="button" href="/fr/6lowpan-ghc/">L’énergie que cela économise</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a><a href="/fr/rpl/">Comment fonctionne RPL</a>
-          </div>
+          <div class="actions"><a class="button" href="/fr/6lowpan-ghc/">L’énergie que cela économise</a></div>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap split">
-          <h2>Références</h2>
+          <h2 id="references">Références</h2>
           <ol class="references">
             <li><a href="https://doi.org/10.3390/s24010073" lang="en">Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network</a><span>T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024</span>
             </li>
             <li><a href="https://www.rfc-editor.org/rfc/rfc7400" lang="en">6LoWPAN-GHC: Generic Header Compression for IPv6 over Low-Power Wireless Personal Area Networks (6LoWPANs)</a><span>RFC 7400, 2014</span>
             </li>
           </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Vous avez trouvé une erreur ?</h2>
+          <p>Corrections, questions et autres avis sont les bienvenus.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Optimiser%20un%20compresseur%206LoWPAN-GHC" data-goatcounter-click="email-article">M’écrire</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Optimiser%20un%20compresseur%206LoWPAN-GHC">Ouvrir une issue sur GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>À lire ensuite</h2><a href="/fr/#blog">Tous les articles</a>
+          </div>
+          <ul class="posts">
+            <li class="orange">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="long" style="--i:0;--x:186px;--y:0px" x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:1;--x:159px;--y:0px" x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:2;--x:159px;--y:0px" x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:3;--x:132px;--y:0px" x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:4;--x:132px;--y:0px" x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:5;--x:240px;--y:-15px" x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:6;--x:240px;--y:-15px" x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:7;--x:213px;--y:-15px" x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:8;--x:213px;--y:-15px" x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:9;--x:186px;--y:-15px" x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:10;--x:186px;--y:-15px" x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:11;--x:159px;--y:-15px" x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:12;--x:159px;--y:-15px" x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:13;--x:159px;--y:-15px" x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:14;--x:132px;--y:-15px" x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:15;--x:267px;--y:-30px" x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:16;--x:240px;--y:-30px" x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:17;--x:240px;--y:-30px" x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:18;--x:213px;--y:-30px" x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:19;--x:78px;--y:-15px" x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:20;--x:186px;--y:-30px" x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:21;--x:186px;--y:-30px" x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:22;--x:159px;--y:-30px" x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:23;--x:159px;--y:-30px" x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:24;--x:132px;--y:-30px" x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:25;--x:267px;--y:-45px" x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:26;--x:267px;--y:-45px" x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:27;--x:240px;--y:-45px" x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:28;--x:105px;--y:-30px" x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:29;--x:78px;--y:-30px" x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:30;--x:213px;--y:-45px" x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:31;--x:186px;--y:-45px" x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:32;--x:186px;--y:-45px" x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:33;--x:159px;--y:-45px" x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:34;--x:159px;--y:-45px" x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:35;--x:267px;--y:-60px" x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:36;--x:267px;--y:-60px" x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:37;--x:240px;--y:-60px" x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:38;--x:105px;--y:-45px" x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:39;--x:105px;--y:-45px" x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:40;--x:213px;--y:-60px" x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:41;--x:213px;--y:-60px" x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:42;--x:186px;--y:-60px" x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:43;--x:186px;--y:-60px" x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:44;--x:159px;--y:-60px" x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:45;--x:294px;--y:-75px" x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:46;--x:267px;--y:-75px" x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:47;--x:132px;--y:-60px" x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:48;--x:105px;--y:-60px" x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:49;--x:105px;--y:-60px" x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="76" width="24" height="12" rx="2"></rect>
+                <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
+              </svg>
+              <h3><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a></h3>
+              <p>Ce que GHC fait d’un paquet, étape par étape, et quand il économise de l’énergie.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/fr/rpl/">Comment fonctionne RPL</a></h3>
+              <p>Le paquet de cet article est un DIO. Voici pourquoi les radios en envoient sans cesse.</p>
+            </li>
+          </ul>
         </div>
       </section>
     </main>
@@ -1042,6 +1192,8 @@ Les octets restants ne sont comparés qu’ici. Les 16 correspondent, et deux oc
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
     <script src="/tips.js"></script>
     <script src="/steps.js"></script>
   </body>

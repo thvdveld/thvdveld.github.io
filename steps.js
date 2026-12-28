@@ -265,6 +265,11 @@ if (routes) {
     ends[moving] = id;
     draw();
   }
+  // The chosen end follows the mouse
+  routes.addEventListener('pointerover', e => {
+    const node = e.pointerType === 'mouse' && e.target.closest('[data-node]');
+    if (node) put(node);
+  });
   routes.addEventListener('click', e => {
     const node = e.target.closest('[data-node]');
     if (node) put(node);

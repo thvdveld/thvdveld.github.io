@@ -123,6 +123,17 @@ mixin device(node)
 mixin branch(node, parent)
   path.branch(pathLength="1" d=line([node, parent], [], 0))&attributes(attributes)
 
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['which-neighbour-is-closer', t('Which neighbour is closer?', 'Welke buur is dichterbij?', 'Quelle voisine est plus proche ?')],
+    ['and-the-way-back-down', t('And the way back down?', 'En de weg terug naar beneden?', 'Et pour redescendre ?')],
+    ['what-they-say-to-each-other', t('What they say to each other', 'Wat ze tegen elkaar zeggen', 'Ce qu’elles se disent')],
+    ['how-often-should-they-speak', t('How often should they speak?', 'Hoe vaak moeten ze iets zeggen?', 'À quelle fréquence parler ?')],
+    ['what-i-added-to-smoltcp', t('What I added to smoltcp', 'Wat ik aan smoltcp toevoegde', 'Ce que j’ai ajouté à smoltcp')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
 html(lang=page)
   +head(title, description, path, 'article', structuredData)
   body
@@ -131,9 +142,11 @@ html(lang=page)
       section.hero.wrap
         h1= t('RPL: finding the way between small radios', 'RPL: de weg vinden tussen kleine radio’s', 'RPL : trouver son chemin entre petites radios')
         p.lead= t('A small radio reaches only the radios around it. To get further, a packet is passed on from one to the next. RPL, a routing protocol, decides who passes it to whom. I wrote an implementation in Rust, for the TCP/IP stack smoltcp.', 'Een kleine radio bereikt alleen de radio’s in de buurt. Om verder te raken, wordt een pakket van de ene aan de andere doorgegeven. RPL, een routeringsprotocol, bepaalt wie het aan wie geeft. Ik schreef er een implementatie van in Rust, voor de TCP/IP-stack smoltcp.', 'Une petite radio n’atteint que les radios autour d’elle. Pour aller plus loin, un paquet passe de l’une à l’autre. RPL, un protocole de routage, décide qui le passe à qui. J’en ai écrit une implémentation en Rust, pour la pile TCP/IP smoltcp.')
+        +contents
+      +whereAmI
 
       section.wrap
-        h2= t('Which neighbour is closer?', 'Welke buur is dichterbij?', 'Quelle voisine est plus proche ?')
+        +heading('which-neighbour-is-closer')
         .player.growing(data-last="4")
           div
             p= t('Imagine sensors all over a building. One radio, the root, is connected to the internet, and the others want to send it their measurements. Most of them are too far away.', 'Stel je sensoren voor in een heel gebouw. Eén radio, de wortel, is verbonden met het internet, en de andere willen haar hun metingen sturen. De meeste zitten te ver.', 'Imaginez des capteurs dans tout un bâtiment. Une radio, la racine, est reliée à internet, et les autres veulent lui envoyer leurs mesures. La plupart sont trop loin.')
@@ -181,10 +194,10 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('And the way back down?', 'En de weg terug naar beneden?', 'Et pour redescendre ?')
+          +heading('and-the-way-back-down')
           p= t('Up is easy: always to the parent. But suppose A is a light switch and B is a lamp. A parent has many radios below it, so which one leads to B? Somebody has to remember that. There are three choices, and the network uses one of them.', 'Omhoog is makkelijk: altijd naar de ouder. Maar stel dat A een lichtschakelaar is en B een lamp. Onder een ouder zitten veel radio’s, dus welke leidt naar B? Iemand moet dat onthouden. Er zijn drie keuzes, en het netwerk gebruikt er één.', 'Monter est facile : toujours vers le parent. Mais supposons que A soit un interrupteur et B une lampe. Un parent a beaucoup de radios en dessous de lui : laquelle mène à B ? Quelqu’un doit le retenir. Il y a trois choix, et le réseau en utilise un.')
           .choose(hidden)
-            span= t('Tap a radio to move', 'Tik op een radio om dit te verplaatsen:', 'Touchez une radio pour déplacer')
+            span= t('Point at a radio, or tap it, to move', 'Wijs een radio aan, of tik erop, om dit te verplaatsen:', 'Pointez ou touchez une radio pour déplacer')
             button.pink(type="button" value="a" aria-pressed="false") A
             button.orange(type="button" value="b" aria-pressed="true") B
           .routes(data-network=JSON.stringify(network) data-a=start.id data-b=end.id)
@@ -213,7 +226,7 @@ html(lang=page)
       section.ruled
         .wrap.split
           div
-            h2= t('What they say to each other', 'Wat ze tegen elkaar zeggen', 'Ce qu’elles se disent')
+            +heading('what-they-say-to-each-other')
             p= t('Everything above happens with four kinds of messages. These are their names in RPL.', 'Alles hierboven gebeurt met vier soorten berichten. Zo heten ze in RPL.', 'Tout ce qui précède se fait avec quatre types de messages. Voici leurs noms dans RPL.')
             p.note
               a(href=home(page) + '6lowpan-ghc/')= t('How we made these messages smaller', 'Hoe we deze berichten kleiner maakten', 'Comment nous avons réduit ces messages')
@@ -245,7 +258,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('How often should they speak?', 'Hoe vaak moeten ze iets zeggen?', 'À quelle fréquence parler ?')
+          +heading('how-often-should-they-speak')
           p= t('A radio has to repeat its DIO now and then, because radios come and go. Repeat it often, and the battery runs down. Repeat it rarely, and it takes long before the others notice a change.', 'Een radio moet haar DIO af en toe herhalen, want radio’s komen en gaan. Herhaalt ze hem vaak, dan loopt de batterij leeg. Herhaalt ze hem zelden, dan duurt het lang voor de andere een verandering merken.', 'Une radio doit répéter son DIO de temps en temps, car des radios arrivent et disparaissent. Si elle le répète souvent, la batterie se vide. Si elle le répète rarement, les autres mettent longtemps à remarquer un changement.')
           p= t('So the pause doubles each time, as long as nothing happens. As soon as something changes, the pauses are short again. This is called Trickle.', 'Daarom wordt de pauze telkens dubbel zo lang, zolang er niets gebeurt. Zodra er iets verandert, zijn de pauzes weer kort. Dit heet Trickle.', 'La pause double donc chaque fois, tant que rien ne se passe. Dès que quelque chose change, les pauses redeviennent courtes. Cela s’appelle Trickle.')
           .clock
@@ -268,7 +281,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('What I added to smoltcp', 'Wat ik aan smoltcp toevoegde', 'Ce que j’ai ajouté à smoltcp')
+          +heading('what-i-added-to-smoltcp')
           p= t('The building blocks of RPL are part of smoltcp. The part that connects them into a working network is not: it is in a draft pull request that is still open. It has all three ways of routing from the drawings above, and one more with multicast. Its tests run on simulated networks.', 'De bouwstenen van RPL zitten in smoltcp. Het deel dat er een werkend netwerk van maakt nog niet: dat staat in een ontwerp-pull request die nog open is. Daarin zitten de drie manieren van routeren uit de tekeningen hierboven, en één extra met multicast. De tests draaien op gesimuleerde netwerken.', 'Les éléments de base de RPL font partie de smoltcp. La partie qui en fait un réseau complet, pas encore : elle se trouve dans une pull request à l’état de brouillon, toujours ouverte. Elle contient les trois façons de router des dessins ci-dessus, et une de plus avec multicast. Ses tests tournent sur des réseaux simulés.')
 
       section.ruled
@@ -277,10 +290,17 @@ html(lang=page)
           .actions
             a.button(href=`${smoltcp}/pull/869`)= t('Open the pull request', 'Open de pull request', 'Ouvrir la pull request')
             a(href=`${smoltcp}/tree/main/src/iface/rpl`)= t('Read the RPL code in smoltcp', 'Lees de RPL-code in smoltcp', 'Lire le code RPL de smoltcp')
-            +others('rpl')
 
       +references([6550, 6552, 6206, 7400])
 
+      +respond
+
+      +next([
+        ['6lowpan', t('How IPv6 packets fit in the frames of these small radios.', 'Hoe IPv6-pakketten in de frames van deze kleine radio’s passen.', 'Comment les paquets IPv6 tiennent dans les trames de ces petites radios.')],
+        ['6lowpan-ghc', t('RPL messages take up a lot of a small frame. GHC makes them shorter.', 'RPL-berichten nemen veel plaats in een klein frame. GHC maakt ze korter.', 'Les messages RPL prennent beaucoup de place dans une petite trame. GHC les raccourcit.')],
+      ])
+
     +scripts
+    script(src="/sections.js")
     script(src="/tips.js")
     script(src="/steps.js")

@@ -271,6 +271,25 @@ mixin byteRow(values, colour)
     each value in values
       i= value
 
+-
+  // What the search says: nothing, one byte, more bytes, the longest
+  const searching = t(['Nothing the same from here.', '1 byte is the same from here.', '{n} bytes are the same from here.', 'Longest so far: {n}.'], ['Vanaf hier is niets gelijk.', 'Vanaf hier is 1 byte gelijk.', 'Vanaf hier zijn {n} bytes gelijk.', 'Langste tot nu toe: {n}.'], ['Rien de pareil à partir d’ici.', '1 octet est identique à partir d’ici.', '{n} octets sont identiques à partir d’ici.', 'Le plus long jusqu’ici\u00a0: {n}.']);
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['where-was-the-time-going', t('Where was the time going?', 'Waar ging de tijd naartoe?', 'Où passait le temps\u00a0?')],
+    ['one-search-up-close', t('One search, up close', 'Eén zoektocht van dichtbij', 'Une recherche vue de près')],
+    ['idea-1-search-for-pairs-of-bytes', t('Idea 1: search for pairs of bytes', 'Idee 1: zoek op paren van bytes', 'Idée 1\u00a0: chercher des paires d’octets')],
+    ['idea-2-stop-when-nothing-can-be-better', t('Idea 2: stop when nothing can be better', 'Idee 2: stop als niets nog beter kan', 'Idée 2\u00a0: s’arrêter quand rien ne peut être meilleur')],
+    ['idea-3-compare-four-bytes-at-a-time', t('Idea 3: compare four bytes at a time', 'Idee 3: vergelijk vier bytes tegelijk', 'Idée 3\u00a0: comparer quatre octets à la fois')],
+    ['idea-4-keep-a-hash-table-of-pairs', t('Idea 4: keep a hash table of pairs', 'Idee 4: hou een hashtabel van paren bij', 'Idée 4\u00a0: tenir une table de hachage des paires')],
+    ['the-first-version-had-a-bug', t('The first version had a bug', 'De eerste versie had een bug', 'La première version avait un bug')],
+    ['what-it-gained-and-what-it-costs', t('What it gained, and what it costs', 'Wat het opleverde, en wat het kost', 'Ce qu’on y gagne, et ce que cela coûte')],
+    ['beyond-ghc', t('Beyond GHC', 'Verder dan GHC', 'Au-delà de GHC')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
 html(lang=page)
   +head(title, description, path, 'article', structuredData)
   body
@@ -279,9 +298,17 @@ html(lang=page)
       section.hero.wrap
         h1= t('Optimizing a 6LoWPAN-GHC compressor', 'Een 6LoWPAN-GHC-compressor optimaliseren', 'Optimiser un compresseur 6LoWPAN-GHC')
         p.lead= t('GHC shortens packets by pointing back to bytes the receiver already has. Finding those bytes took my first compressor 104,587 cycles for one packet of 92 bytes. The current one needs 11,589 and produces output of the same size.', 'GHC verkort pakketten door te verwijzen naar bytes die de ontvanger al heeft. Die bytes vinden kostte mijn eerste compressor 104.587 cycli voor één pakket van 92 bytes. De huidige heeft er 11.589 nodig, en het resultaat is even klein.', 'GHC raccourcit les paquets en renvoyant à des octets que le destinataire possède déjà. Les trouver coûtait 104\u00a0587 cycles à mon premier compresseur, pour un paquet de 92 octets. L’actuel en demande 11\u00a0589, pour un résultat de la même taille.')
+        +contents
+      +whereAmI
+
+      +summary([
+        t('Four changes to the search bring one packet from 104,587 cycles to 11,589, nine times fewer. The output stays the same size.', 'Vier wijzigingen aan de zoektocht brengen één pakket van 104.587 cycli naar 11.589, negen keer minder. Het resultaat blijft even klein.', 'Quatre changements à la recherche font passer un paquet de 104\u00a0587 cycles à 11\u00a0589, neuf fois moins. Le résultat garde la même taille.'),
+        t('The price is memory: 1,016 bytes of stack instead of 128, and about 4.3 kB more flash.', 'De prijs is geheugen: 1.016 bytes stack in plaats van 128, en ongeveer 4,3 kB meer flash.', 'Le prix est la mémoire\u00a0: 1\u00a0016 octets de pile au lieu de 128, et environ 4,3\u00a0ko de flash en plus.'),
+        t('I counted the cycles in an emulator of the Cortex-M4, not on real hardware.', 'Ik telde de cycli in een emulator van de Cortex-M4, niet op echte hardware.', 'J’ai compté les cycles dans un émulateur du Cortex-M4, pas sur du vrai matériel.'),
+      ])
 
       section.wrap
-        h2= t('Where was the time going?', 'Waar ging de tijd naartoe?', 'Où passait le temps\u00a0?')
+        +heading('where-was-the-time-going')
         p
           a(href=home(page) + '6lowpan-ghc/')= t('Generic Header Compression', 'Generic Header Compression', 'Generic Header Compression')
           |
@@ -293,7 +320,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('One search, up close', 'Eén zoektocht van dichtbij', 'Une recherche vue de près')
+          +heading('one-search-up-close')
           p
             | #{t('The packet is a DIO from', 'Het pakket is een DIO uit', 'Le paquet est un DIO du')}
             |
@@ -303,7 +330,7 @@ html(lang=page)
             p.what= t('Coming next', 'Wat nu komt', 'La suite')
             +byteRow(ahead, 'pink')
           p= t('It may refer to those 60 bytes, and to a dictionary of 48 bytes that both sides know: the two addresses from the IPv6 header, and 16 bytes fixed by the RFC. That gives 108 possible starting points.', 'Hij mag verwijzen naar die 60 bytes, en naar een woordenboek van 48 bytes dat beide kanten kennen: de twee adressen uit de IPv6-header, en 16 bytes die de RFC vastlegt. Dat geeft 108 mogelijke beginpunten.', 'Il peut renvoyer à ces 60 octets, et à un dictionnaire de 48 octets connu des deux côtés\u00a0: les deux adresses de l’en-tête IPv6, et 16 octets fixés par le RFC. Cela donne 108 points de départ possibles.')
-          .player(data-last="3")
+          .player(data-last="3" data-search=JSON.stringify(searching))
             ol.captions(aria-live="polite")
               each step, i in walk
                 li(data-show=i)
@@ -318,10 +345,11 @@ html(lang=page)
                   each value, n in earlier.slice(row[1], row[1] + 16)
                     - const i = row[1] + n;
                     i.source.blue(data-hot=hot[i])= value
+            p.told(aria-live="polite")= t('Or search yourself: point at a byte, or tap it, to compare from there.', 'Of zoek zelf: wijs een byte aan, of tik erop, om vanaf daar te vergelijken.', 'Ou cherchez vous-même\u00a0: pointez ou touchez un octet pour comparer à partir de là.')
 
       section.ruled
         .wrap
-          h2= t('Idea 1: search for pairs of bytes', 'Idee 1: zoek op paren van bytes', 'Idée 1\u00a0: chercher des paires d’octets')
+          +heading('idea-1-search-for-pairs-of-bytes')
           .idea
             div
               p!= withBytes(t('A single byte is a poor search key, and 00 is the worst one: in the example here, 42 of the 82 earlier bytes are 00. A pair of bytes occurs far less often, so fewer candidates are left to compare.', 'Eén byte is een slechte zoeksleutel, en 00 is de slechtste: in het voorbeeld hier zijn 42 van de 82 eerdere bytes 00. Een paar bytes komt veel minder vaak voor, dus blijven er minder kandidaten over om te vergelijken.', 'Un seul octet est une mauvaise clé de recherche, et 00 est la pire\u00a0: dans l’exemple présenté ici, 42 des 82 octets précédents valent 00. Une paire d’octets est bien moins fréquente, et il reste donc moins de candidats à comparer.'))
@@ -343,7 +371,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Idea 2: stop when nothing can be better', 'Idee 2: stop als niets nog beter kan', 'Idée 2\u00a0: s’arrêter quand rien ne peut être meilleur')
+          +heading('idea-2-stop-when-nothing-can-be-better')
           .idea
             div
               p= t('The first version always scans the whole history, even after a perfect match. The new one searches backwards, from the closest byte to the furthest. A match further away never has a shorter code, so it has to be longer to win.', 'De eerste versie doorzoekt altijd de hele geschiedenis, zelfs na een perfecte treffer. De nieuwe zoekt achterwaarts, van de dichtste byte naar de verste. Een herhaling verder weg heeft nooit een kortere code, en moet dus langer zijn om te winnen.', 'La première version parcourt toujours tout l’historique, même après une répétition parfaite. La nouvelle cherche à reculons, de l’octet le plus proche au plus lointain. Une répétition plus lointaine n’a jamais un code plus court\u00a0: elle doit donc être plus longue pour gagner.')
@@ -363,7 +391,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Idea 3: compare four bytes at a time', 'Idee 3: vergelijk vier bytes tegelijk', 'Idée 3\u00a0: comparer quatre octets à la fois')
+          +heading('idea-3-compare-four-bytes-at-a-time')
           .idea
             div
               p= t('A Cortex-M4 has 32-bit registers, and comparing two of them takes the same time whether they hold one byte or four.', 'Een Cortex-M4 heeft registers van 32 bits, en er twee vergelijken duurt even lang of er nu één byte in zit of vier.', 'Un Cortex-M4 a des registres de 32 bits, et en comparer deux prend le même temps, qu’ils contiennent un octet ou quatre.')
@@ -399,7 +427,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Idea 4: keep a hash table of pairs', 'Idee 4: hou een hashtabel van paren bij', 'Idée 4\u00a0: tenir une table de hachage des paires')
+          +heading('idea-4-keep-a-hash-table-of-pairs')
           .idea
             div
               p= t('So far the search still reads through the history, only faster. The compressor can also record where each pair occurred while it works, and look the positions up.', 'Tot hier leest de zoektocht nog altijd de hele geschiedenis door, alleen sneller. De compressor kan tijdens het werk ook bijhouden waar elk paar voorkwam, en die posities gewoon opzoeken.', 'Jusqu’ici, la recherche parcourt toujours l’historique, seulement plus vite. Le compresseur peut aussi noter pendant son travail où chaque paire est apparue, et retrouver ces positions directement.')
@@ -440,7 +468,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('The first version had a bug', 'De eerste versie had een bug', 'La première version avait un bug')
+          +heading('the-first-version-had-a-bug')
           p= t('During the rewrite I found that the first version could write packets that decompress to the wrong data. A match of 18 bytes is enough:', 'Tijdens het herschrijven ontdekte ik dat de eerste versie pakketten kon maken die verkeerd uitgepakt worden. Een herhaling van 18 bytes volstaat:', 'En réécrivant le code, j’ai découvert que la première version pouvait produire des paquets qui se décompressent mal. Une répétition de 18 octets suffit\u00a0:')
           +code(overflow)
           p= t('The value 2 needs two bits, and the format has one. The extra bit lands on a bit that is already 1 in the opcode, so it disappears without an error, and the receiver copies 2 bytes instead of 18. The RFC allows several of these extension bytes in a row, and the new version writes as many as it needs.', 'De waarde 2 heeft twee bits nodig, en het formaat heeft er één. De extra bit valt op een bit van de opcode die al 1 is, dus verdwijnt hij zonder foutmelding, en kopieert de ontvanger 2 bytes in plaats van 18. De RFC laat meerdere van die extensiebytes na elkaar toe, en de nieuwe versie schrijft er zoveel als nodig.', 'La valeur 2 demande deux bits, et le format n’en a qu’un. Le bit en trop tombe sur un bit de l’opcode qui vaut déjà 1\u00a0: il disparaît sans erreur, et le destinataire copie 2 octets au lieu de 18. Le RFC permet plusieurs de ces octets d’extension à la suite, et la nouvelle version en écrit autant qu’il en faut.')
@@ -448,7 +476,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('What it gained, and what it costs', 'Wat het opleverde, en wat het kost', 'Ce qu’on y gagne, et ce que cela coûte')
+          +heading('what-it-gained-and-what-it-costs')
           p= t('The version in the paper, next to the one with the hash table:', 'De versie in de paper, naast die met de hashtabel:', 'La version de l’article, à côté de celle avec la table de hachage\u00a0:')
           +gainList(gains)
 
@@ -489,14 +517,22 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Beyond GHC', 'Verder dan GHC', 'Au-delà de GHC')
+          +heading('beyond-ghc')
           p= t('GHC is a small member of the LZ77 family, which also includes the compression in zip files. Those compressors use the same kind of hash table with linked lists, with far more memory to spend on it.', 'GHC is een klein lid van de LZ77-familie, waartoe ook de compressie in zipbestanden behoort. Die compressoren gebruiken hetzelfde soort hashtabel met gelinkte lijsten, met veel meer geheugen ter beschikking.', 'GHC est un petit membre de la famille LZ77, qui comprend aussi la compression des fichiers zip. Ces compresseurs utilisent le même genre de table de hachage avec des listes chaînées, avec bien plus de mémoire à y consacrer.')
           .actions
             a.button(href=home(page) + '6lowpan-ghc/')= t('How much energy this saves', 'Hoeveel energie dit bespaart', 'L’énergie que cela économise')
-            +others('faster-ghc')
 
       +references([[paper, 'Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network', 'T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024'], 7400])
 
+      +respond
+
+      +next([
+        ['6lowpan-ghc', t('What GHC does with a packet, step by step, and when it saves energy.', 'Wat GHC met een pakket doet, stap voor stap, en wanneer het energie bespaart.', 'Ce que GHC fait d’un paquet, étape par étape, et quand il économise de l’énergie.')],
+        ['rpl', t('The packet in this article is a DIO. This is why radios keep sending them.', 'Het pakket in dit artikel is een DIO. Dit is waarom radio’s die blijven versturen.', 'Le paquet de cet article est un DIO. Voici pourquoi les radios en envoient sans cesse.')],
+      ])
+
     +scripts
+    script(src="/sections.js")
+    script(src="/squeeze.js")
     script(src="/tips.js")
     script(src="/steps.js")

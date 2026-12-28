@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Thibaut Vandervelden</title>
+    <link>https://thvdveld.be/</link>
+    <atom:link href="https://thvdveld.be/feed.xml" rel="self" type="application/rss+xml"></atom:link>
+    <description>How network protocols for small radios work, and how I write them in Rust.</description>
+    <language>en</language>
+    <item>
+      <title>How 6LoWPAN works</title>
+      <link>https://thvdveld.be/6lowpan/</link>
+      <guid>https://thvdveld.be/6lowpan/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>48 bytes of headers become 9, so that more data fits in a radio frame of 127 bytes.</description>
+    </item>
+    <item>
+      <title>How 6LoWPAN-GHC works</title>
+      <link>https://thvdveld.be/6lowpan-ghc/</link>
+      <guid>https://thvdveld.be/6lowpan-ghc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>It also shortens what 6LoWPAN leaves alone. I measured when that saves energy.</description>
+    </item>
+    <item>
+      <title>Optimizing a 6LoWPAN-GHC compressor</title>
+      <link>https://thvdveld.be/faster-ghc/</link>
+      <guid>https://thvdveld.be/faster-ghc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.</description>
+    </item>
+    <item>
+      <title>How SCHC works on IEEE 802.15.4</title>
+      <link>https://thvdveld.be/schc/</link>
+      <guid>https://thvdveld.be/schc/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>48 bytes of headers become 2, but both sides have to store the same rules.</description>
+    </item>
+    <item>
+      <title>How RPL works</title>
+      <link>https://thvdveld.be/rpl/</link>
+      <guid>https://thvdveld.be/rpl/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>How every small radio finds out which neighbour should pass on its packets.</description>
+    </item>
+  </channel>
+</rss>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>6LoWPAN-GHC in Rust: Generic Header Compression</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/6lowpan-ghc/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/6lowpan-ghc/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/6lowpan-ghc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="6LoWPAN-GHC in Rust: Generic Header Compression">
     <meta property="og:description" content="How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.">
     <meta property="og:url" content="https://thvdveld.be/6lowpan-ghc/">
     <meta property="og:locale" content="en_GB">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/6lowpan-ghc-en.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="How 6LoWPAN-GHC works">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/6lowpan-ghc/#article","url":"https://thvdveld.be/6lowpan-ghc/","headline":"6LoWPAN-GHC in Rust: Generic Header Compression","description":"How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.","inLanguage":"en","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","6LoWPAN","RPL","Rust"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/6lowpan-ghc/#article","url":"https://thvdveld.be/6lowpan-ghc/","headline":"6LoWPAN-GHC in Rust: Generic Header Compression","description":"How Generic Header Compression (RFC 7400) turns 50 bytes into 27 with a few instructions, and when that saves energy on small radios.","inLanguage":"en","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/6lowpan-ghc-en.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","6LoWPAN","RPL","Rust"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
-            <li><a href="/6lowpan-ghc/" aria-current="page"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
-            <li><a href="/faster-ghc/"><b>Optimizing GHC</b><span>From brute force to a hash table</span></a></li>
-            <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
-          </ul>
-        </details><a href="/about/">About me</a><a href="/#contact">Contact</a>
-      </nav>
+      <nav><a href="/#blog" aria-current="true">Blog</a><a href="/about/">About me</a><a href="/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Language"><a href="/nl/6lowpan-ghc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/6lowpan-ghc/" hreflang="en" lang="en" aria-label="EN, English" aria-current="page">EN</a><a href="/fr/6lowpan-ghc/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
         <button class="theme" type="button" aria-label="Dark version">
@@ -71,15 +58,59 @@
       <section class="hero wrap">
         <h1>6LoWPAN-GHC: shorter packets of any kind</h1>
         <p class="lead">Small radios should send as little as possible. 6LoWPAN already shortens the IPv6 and UDP headers. Generic Header Compression (GHC) also shortens what comes after them. With Diana Deac I built it in Rust, on top of smoltcp, and measured when it pays off.</p>
+        <p class="minutes" data-words="{n} minutes to read"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">In this article</p>
+          <ol>
+            <li><a href="#why-something-generic">Why something generic?</a></li>
+            <li><a href="#three-tricks">Three tricks</a></li>
+            <li><a href="#a-real-packet">A real packet</a></li>
+            <li><a href="#does-compression-always-save-energy">Does compression always save energy?</a></li>
+            <li><a href="#four-packets-two-radios">Four packets, two radios</a></li>
+            <li><a href="#what-does-this-mean-for-a-battery">What does this mean for a battery?</a></li>
+            <li><a href="#compress-it-yourself">Now compress it yourself</a></li>
+            <li><a href="#try-your-own-bytes">Try your own bytes</a></li>
+            <li><a href="#references">References</a></li>
+          </ol>
+        </nav>
+      </section>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">In this article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#why-something-generic">Why something generic?</a></li>
+            <li><a href="#three-tricks">Three tricks</a></li>
+            <li><a href="#a-real-packet">A real packet</a></li>
+            <li><a href="#does-compression-always-save-energy">Does compression always save energy?</a></li>
+            <li><a href="#four-packets-two-radios">Four packets, two radios</a></li>
+            <li><a href="#what-does-this-mean-for-a-battery">What does this mean for a battery?</a></li>
+            <li><a href="#compress-it-yourself">Now compress it yourself</a></li>
+            <li><a href="#try-your-own-bytes">Try your own bytes</a></li>
+            <li><a href="#references">References</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="{n} min left"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>In short</h2>
+        <ul>
+          <li>The example from RFC 7400 goes from 50 bytes to 27.</li>
+          <li>Shorter is not always cheaper. In our paper, GHC cost 26% more energy for one DIO on a fast radio, and 22% less on a slow one.</li>
+          <li>With the fastest compressor I have now, I estimate that it saves about 13% on the fast radio too.</li>
+        </ul>
       </section>
       <section class="wrap">
-        <h2>Why something generic?</h2>
+        <h2 id="why-something-generic">Why something generic?</h2>
         <p>6LoWPAN knows every field of an IPv6 header, so it knows what it can leave out. For what comes after the headers it has no such rules, and writing them for every protocol would never end.</p>
         <p>GHC does not need to know the protocol. It only looks at the bytes, and uses three tricks that work for almost any packet.</p>
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Three tricks</h2>
+          <h2 id="three-tricks">Three tricks</h2>
           <p>Each trick puts a code in the packet, shown with a dark border. The standard lists what every code means, so the receiver can undo it.</p>
           <ol class="tricks">
             <li class="blue">
@@ -123,7 +154,7 @@
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>A real packet</h2>
+          <h2 id="a-real-packet">A real packet</h2>
           <p>This is a message of the routing protocol
             <a href="/rpl/">RPL</a>, the example in
             <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>. The tricks bring it from 50 bytes to 27.
@@ -355,7 +386,7 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Does compression always save energy?</h2>
+          <h2 id="does-compression-always-save-energy">Does compression always save energy?</h2>
           <p>Not always. Sending fewer bytes saves energy, but the sender first has to search the packet for zeros and repeats, and that costs energy too.</p>
           <p>A fast radio has sent the packet in an instant, so there is little to save, and the search has to be fast. A slow radio is busy 25 times longer, and then even a slow search is worth it.</p>
           <dl class="verdicts">
@@ -441,7 +472,7 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Four packets, two radios</h2>
+          <h2 id="four-packets-two-radios">Four packets, two radios</h2>
           <p>We compressed the four control packets of RPL. They hold addresses and many zeros, so they shrink well. Ordinary data usually shrinks less.</p>
           <ul class="legend">
             <li class="grey"><i></i> paper</li>
@@ -500,7 +531,7 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>What does this mean for a battery?</h2>
+          <h2 id="what-does-this-mean-for-a-battery">What does this mean for a battery?</h2>
           <p>Suppose a node runs on a coin cell. To save energy, it sleeps, and only wakes up at agreed times to listen. GHC makes the sending cheaper, but not the listening.</p>
           <ul class="legend">
             <li class="grey"><i></i> sleeping</li>
@@ -578,15 +609,87 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Read more</h2>
-          <p>The paper has all the measurements. The code is public, but it is not part of the official smoltcp.</p>
-          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Read the paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">See the code</a><a href="/6lowpan/">How 6LoWPAN works</a><a href="/faster-ghc/">Optimizing a 6LoWPAN-GHC compressor</a><a href="/rpl/">How RPL works</a>
+          <h2 id="compress-it-yourself">Now compress it yourself</h2>
+          <p>This is the packet of 50 bytes again, now from the side of the sender. Point at a part to see which trick fits, and click to use it.</p>
+          <div class="squeeze" data-words="{&quot;start&quot;:&quot;Point at a part to see what happens to it. Click to compress it.&quot;,&quot;done&quot;:&quot;50 bytes became 27. Point at the result to see what each part means.&quot;,&quot;empty&quot;:[&quot;Not there yet&quot;,&quot;This comes when the marked parts are compressed.&quot;]}">
+            <div>
+              <p class="what">The packet</p>
+              <div class="bytes from"><span class="green" data-group="0" data-title="12 new bytes" data-text="Nothing to gain here. They are copied, after a code that says how many there are: 13 bytes." aria-label="12 new bytes"><i>9b</i><i>02</i><i>58</i><i>7d</i><i>01</i><i>80</i><i>00</i><i>f1</i><i>05</i><i>12</i><i>00</i><i>80</i></span><span class="pink" data-group="1" data-title="The address of the sender" data-text="The receiver already has it, from the IPv6 header. Two bytes say where to find it." aria-label="The address of the sender"><i>20</i><i>02</i><i>0d</i><i>b8</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>ff</i><i>fe</i><i>00</i><i>33</i><i>44</i></span><span class="green" data-group="2" data-title="8 new bytes" data-text="Copied again, with one byte in front." aria-label="8 new bytes"><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i></span><span class="blue" data-group="3" data-title="9 zeros" data-text="One byte is enough for the whole row." aria-label="9 zeros"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="pink" data-group="4" data-title="The end of the receiver’s address" data-text="The receiver knows its own address. Two bytes point to these five." aria-label="The end of the receiver’s address"><i>ff</i><i>fe</i><i>00</i><i>11</i><i>22</i></span>
+              </div>
+              <p class="what">What is sent</p>
+              <div class="bytes to"><span class="green" data-out="0"><span data-piece="0" data-title="Copy 12 bytes" data-text="The numbers are hexadecimal, and there 0c is 12. So the 12 bytes after the code go into the packet."><i>0c</i><i>9b</i><i>02</i><i>58</i><i>7d</i><i>01</i><i>80</i><i>00</i><i>f1</i><i>05</i><i>12</i><i>00</i><i>80</i></span></span><span class="pink" data-out="1"><span data-piece="0" data-title="Repeat 16 bytes" data-text="Go back 60 bytes and take 16. That is the address of the sender, which the receiver already had."><i>b5</i><i>f4</i></span></span><span class="green" data-out="2"><span data-piece="0" data-title="Copy 8 bytes" data-text="The 8 bytes after the code are new again."><i>08</i><i>06</i><i>14</i><i>00</i><i>80</i><i>f1</i><i>00</i><i>fe</i><i>80</i></span></span><span class="blue" data-out="3"><span data-piece="0" data-title="Write 9 zeros" data-text="The last digit of 87 plus 2: 7 + 2 = 9."><i>87</i></span></span><span class="pink" data-out="4"><span data-piece="0" data-title="Repeat 5 bytes" data-text="Go back 66 bytes and take 5: the end of the address of the receiver. The packet is complete."><i>a7</i><i>dd</i></span></span>
+              </div>
+            </div>
+            <div class="result">
+              <p class="total"><b>27</b> bytes</p>
+              <p class="told" aria-live="polite">50 bytes become 27.</p>
+              <div class="controls-row" hidden>
+                <button type="button">Compress all</button>
+                <button type="button">Start over</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
       <section class="ruled">
+        <div class="wrap">
+          <h2 id="try-your-own-bytes">Try your own bytes</h2>
+          <p>Choose an example, or type a packet of your own. This makes the same choices as my compressor in Rust: for 6,043 test packets, the two gave exactly the same bytes. What you type stays in your browser.</p>
+          <noscript>
+            <p>This tool needs JavaScript.</p>
+          </noscript>
+          <div class="lab explained" hidden data-lab="{&quot;words&quot;:{&quot;shorter&quot;:&quot;{from} bytes become {to}. That is {percent}% shorter.&quot;,&quot;longer&quot;:&quot;{from} bytes become {to}. GHC makes this longer, so it is better to send it as it is.&quot;,&quot;single&quot;:&quot;1 byte becomes 2. GHC makes this longer, so it is better to send it as it is.&quot;,&quot;equal&quot;:&quot;{from} bytes stay {to}. GHC gains nothing here.&quot;,&quot;empty&quot;:&quot;Type some bytes to start.&quot;,&quot;hex&quot;:&quot;Use only the digits 0 to 9 and the letters a to f, or choose “Text”.&quot;,&quot;half&quot;:&quot;The last byte is not complete: every byte has two digits.&quot;,&quot;long&quot;:&quot;This tool takes at most 512 bytes.&quot;,&quot;address&quot;:&quot;That is not an IPv6 address. Try fe80::1.&quot;,&quot;copy&quot;:&quot;Copy {n} bytes&quot;,&quot;copyOne&quot;:&quot;Copy 1 byte&quot;,&quot;repeat&quot;:&quot;Repeat {n} bytes&quot;,&quot;zeros&quot;:&quot;Write {n} zeros&quot;,&quot;copyText&quot;:&quot;Nothing to gain here. Sent as it is, after one byte that gives the number.&quot;,&quot;zerosText&quot;:&quot;One byte is enough for the whole row.&quot;,&quot;repeatText&quot;:&quot;These start {distance} bytes back, in {place}.&quot;,&quot;places&quot;:{&quot;sender&quot;:&quot;the address of the sender&quot;,&quot;receiver&quot;:&quot;the address of the receiver&quot;,&quot;fixed&quot;:&quot;the 16 fixed bytes from RFC 7400&quot;,&quot;packet&quot;:&quot;the packet itself&quot;}},&quot;examples&quot;:[[&quot;hex&quot;,&quot;9b 02 58 7d 01 80 00 f1 05 12 00 80 20 02 0d b8 00 00 00 00 00 00 00 ff fe 00 33 44 06 14 00 80 f1 00 fe 80 00 00 00 00 00 00 00 00 00 ff fe 00 11 22&quot;,&quot;2002:db8::ff:fe00:3344&quot;,&quot;2002:db8::ff:fe00:1122&quot;],[&quot;hex&quot;,&quot;87 00 a7 68 00 00 00 00 fe 80 00 00 00 00 00 00 02 1c da ff fe 00 30 23 01 01 3b d3 00 00 00 00 1f 02 00 00 00 00 00 06 00 1c da ff fe 00 20 24&quot;,&quot;2002:db8::ff:fe00:3bd3&quot;,&quot;fe80::21c:daff:fe00:3023&quot;],[&quot;text&quot;,&quot;{\&quot;temp\&quot;:21.5,\&quot;temp_min\&quot;:19.0,\&quot;temp_max\&quot;:23.5}&quot;,&quot;fe80::1&quot;,&quot;fe80::2&quot;],[&quot;hex&quot;,&quot;3f a9 c4 1e 77 d2 58 0b e6 91 4a bd 23 f8 6c 05 9e d1 37 82 c9 5b f4 16&quot;,&quot;fe80::1&quot;,&quot;fe80::2&quot;]]}">
+            <div class="inputs">
+              <label><span>Example</span>
+                <select name="example" autocomplete="off">
+                  <option value="0">RPL message (DAO)</option>
+                  <option value="1">Looking for a neighbour (NDP)</option>
+                  <option value="2">A measurement, as text</option>
+                  <option value="3">Random bytes, like encrypted data</option>
+                  <option value="own">My own bytes</option>
+                </select>
+              </label>
+              <label><span>Written as</span>
+                <select name="format" autocomplete="off">
+                  <option value="hex">Hexadecimal</option>
+                  <option value="text">Text</option>
+                </select>
+              </label>
+              <label><span>Address of the sender</span>
+                <input name="sender" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+              </label>
+              <label><span>Address of the receiver</span>
+                <input name="receiver" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+              </label>
+              <label class="long"><span>What comes after the headers</span>
+                <textarea name="data" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+              </label>
+            </div>
+            <p class="told" aria-live="polite"></p>
+            <div class="result">
+              <p class="what">The packet</p>
+              <div class="bytes"></div>
+              <p class="what">What is sent</p>
+              <div class="bytes"></div>
+              <ul class="legend">
+                <li class="green"><i></i> copied</li>
+                <li class="pink"><i></i> repeated</li>
+                <li class="blue"><i></i> zeros</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Read more</h2>
+          <p>The paper has all the measurements. The code is public, but it is not part of the official smoltcp.</p>
+          <div class="actions"><a class="button" href="https://doi.org/10.3390/s24010073">Read the paper</a><a href="https://gitlab.com/etrovub/smartnets/smoltcp-rpl-ghc">See the code</a></div>
+        </div>
+      </section>
+      <section class="ruled">
         <div class="wrap split">
-          <h2>References</h2>
+          <h2 id="references">References</h2>
           <ol class="references">
             <li><a href="https://doi.org/10.3390/s24010073" lang="en">Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network</a><span>T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024</span>
             </li>
@@ -603,6 +706,51 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
           </ol>
         </div>
       </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Found a mistake?</h2>
+          <p>Corrections, questions and other opinions are welcome.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=How%206LoWPAN-GHC%20works" data-goatcounter-click="email-article">Email me</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=How%206LoWPAN-GHC%20works">Open an issue on GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>Read next</h2><a href="/#blog">All articles</a>
+          </div>
+          <ul class="posts">
+            <li class="green">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="light" style="--grow:1.00;--i:0" x="2" y="2" width="316" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:3.89;--i:4" x="2" y="27" width="81.20336179448688" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:4.47;--i:8" x="2" y="52" width="70.74324724870203" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:5.73;--i:12" x="2" y="77" width="55.119546406341136" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:6.17;--i:16" x="2" y="102" width="51.21588725176169" height="19" rx="3"></rect>
+                <rect class="fit" style="--grow:9.02;--i:20" x="2" y="127" width="35.015097478654134" height="19" rx="3"></rect>
+              </svg>
+              <h3><a href="/faster-ghc/">Optimizing a 6LoWPAN-GHC compressor</a></h3>
+              <p>The compressor from the paper was slow. These four ideas made it nine times faster.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/rpl/">How RPL works</a></h3>
+              <p>The packets in this article are RPL messages. This is what the radios use them for.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
     </main>
     <script src="/script.js"></script>
     <script>
@@ -613,7 +761,10 @@ Go back 66 bytes and take 5: the end of the address of the receiver. The packet 
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
     <script src="/tips.js"></script>
+    <script src="/ghc.js"></script>
     <script src="/steps.js"></script>
   </body>
 </html>

@@ -106,6 +106,27 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/faster-ghc/"/>
   </url>
   <url>
+    <loc>https://thvdveld.be/schc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/schc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/schc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/schc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/schc/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/nl/schc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/schc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/schc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/schc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/schc/"/>
+  </url>
+  <url>
+    <loc>https://thvdveld.be/fr/schc/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/schc/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/schc/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/schc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thvdveld.be/schc/"/>
+  </url>
+  <url>
     <loc>https://thvdveld.be/rpl/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://thvdveld.be/rpl/"/>
     <xhtml:link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/"/>

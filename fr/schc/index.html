@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <title>SCHC sur IEEE 802.15.4 : 48 octets d’en-têtes en 2</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14171f">
+    <meta name="description" content="Comment SCHC (RFC 8724) remplace les en-têtes IPv6 et UDP par le numéro d’une règle, comment un draft de l’IETF l’amène sur IEEE 802.15.4, et à quel prix.">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="canonical" href="https://thvdveld.be/fr/schc/">
+    <link rel="alternate" hreflang="en" href="https://thvdveld.be/schc/">
+    <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/schc/">
+    <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/schc/">
+    <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/schc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/fr/feed.xml">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="thvdveld.be">
+    <meta property="og:title" content="SCHC sur IEEE 802.15.4 : 48 octets d’en-têtes en 2">
+    <meta property="og:description" content="Comment SCHC (RFC 8724) remplace les en-têtes IPv6 et UDP par le numéro d’une règle, comment un draft de l’IETF l’amène sur IEEE 802.15.4, et à quel prix.">
+    <meta property="og:url" content="https://thvdveld.be/fr/schc/">
+    <meta property="og:locale" content="fr_BE">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/schc-fr.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Comment fonctionne SCHC sur IEEE 802.15.4">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/schc/#article","url":"https://thvdveld.be/fr/schc/","headline":"SCHC sur IEEE 802.15.4 : 48 octets d’en-têtes en 2","description":"Comment SCHC (RFC 8724) remplace les en-têtes IPv6 et UDP par le numéro d’une règle, comment un draft de l’IETF l’amène sur IEEE 802.15.4, et à quel prix.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/schc-fr.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["SCHC","RFC 8724","6LoWPAN","IPv6","IEEE 802.15.4"]}</script>
+    <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <script>
+      {
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      }
+      
+      
+    </script>
+  </head>
+  <body>
+    <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
+      <nav><a href="/fr/#blog" aria-current="true">Blog</a><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a></nav>
+      <div class="controls">
+        <div class="languages" role="group" aria-label="Langue"><a href="/nl/schc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/schc/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/schc/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
+        <button class="theme" type="button" aria-label="Version sombre">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle class="sun" cx="12" cy="12" r="4.2"></circle>
+            <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+            <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="article">
+      <div class="hero wrap">
+        <h1>SCHC : remplacer 48 octets <span style="white-space:nowrap">d’en-têtes</span> par un numéro de règle</h1>
+        <p class="lead">6LoWPAN réduit 48 octets d’en-têtes IPv6 et UDP à 9. SCHC, prononcé <span class="ipa">/ʃik/</span>, peut le faire en 2, si les deux côtés savent d’avance à quoi ressemblent les en-têtes. Il a été conçu pour les réseaux à longue portée, et un draft de l’IETF l’amène maintenant sur IEEE 802.15.4.</p>
+        <p class="minutes" data-words="{n} minutes de lecture"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">Dans cet article</p>
+          <ol>
+            <li><a href="#the-same-message-now-with-schc">Le même message, maintenant avec SCHC</a></li>
+            <li><a href="#what-is-in-a-rule">Ce que contient une règle</a></li>
+            <li><a href="#all-checks-and-actions">Toutes les vérifications et actions</a></li>
+            <li><a href="#when-a-packet-does-not-match">Quand un paquet ne correspond pas</a></li>
+            <li><a href="#with-a-router-in-between">Avec un routeur entre les deux</a></li>
+            <li><a href="#no-checksum-to-catch-a-wrong-rule">Pas de somme de contrôle pour repérer une mauvaise règle</a></li>
+            <li><a href="#how-do-the-rules-reach-the-devices">Comment les règles arrivent-elles sur les appareils ?</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#6lowpan-or-schc">6LoWPAN ou SCHC ?</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </nav>
+      </div>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">Dans cet article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#the-same-message-now-with-schc">Le même message, maintenant avec SCHC</a></li>
+            <li><a href="#what-is-in-a-rule">Ce que contient une règle</a></li>
+            <li><a href="#all-checks-and-actions">Toutes les vérifications et actions</a></li>
+            <li><a href="#when-a-packet-does-not-match">Quand un paquet ne correspond pas</a></li>
+            <li><a href="#with-a-router-in-between">Avec un routeur entre les deux</a></li>
+            <li><a href="#no-checksum-to-catch-a-wrong-rule">Pas de somme de contrôle pour repérer une mauvaise règle</a></li>
+            <li><a href="#how-do-the-rules-reach-the-devices">Comment les règles arrivent-elles sur les appareils ?</a></li>
+            <li><a href="#compress-it-yourself">À vous de compresser</a></li>
+            <li><a href="#6lowpan-or-schc">6LoWPAN ou SCHC ?</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="encore {n} min"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>En bref</h2>
+        <ul>
+          <li>Pour le même message, 6LoWPAN a besoin de 9 octets pour les en-têtes IPv6 et UDP. SCHC en demande 2.</li>
+          <li>Cela ne marche que si les deux côtés gardent les mêmes règles. Un paquet qui ne correspond à aucune règle prend 50 octets.</li>
+          <li>La façon dont les règles arrivent sur les appareils est encore à l’étude, et le draft pour IEEE 802.15.4 n’est pas terminé.</li>
+        </ul>
+      </section>
+      <section class="wrap">
+        <h2 id="the-same-message-now-with-schc">Le même message, maintenant avec SCHC</h2>
+        <p>Voici le message de
+          
+          <a href="/fr/6lowpan/">l’article sur 6LoWPAN</a> : un capteur envoie la température à son voisin. Sans compression, la trame fait 85 octets, avec 6LoWPAN 45, et avec SCHC 38. Survolez ou touchez une partie pour en savoir plus.
+        </p>
+        <div class="message explained">
+          <div class="sides" aria-hidden="true"><span></span><b>Avec 6LoWPAN, 45 octets</b><b>Avec SCHC, 38 octets</b></div>
+          <div class="group radio">
+            <p><b>En-tête radio</b>
+              <span>21 octets</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="radio" data-title="En-tête radio, 21 octets" data-tip="Identique des deux côtés. Il contient les adresses radio, à partir desquelles les adresses IPv6 sont construites." tabindex="0" role="img" aria-label="En-tête radio, 21 octets. Identique des deux côtés. Il contient les adresses radio, à partir desquelles les adresses IPv6 sont construites."><i>41</i><i>cc</i><i>b3</i><i>ef</i><i>be</i><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="radio" data-title="En-tête radio, 21 octets" data-tip="Identique des deux côtés. Il contient les adresses radio, à partir desquelles les adresses IPv6 sont construites."><i>41</i><i>cc</i><i>b3</i><i>ef</i><i>be</i><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+            </div>
+          </div>
+          <div class="group pink">
+            <p><b>En-têtes IPv6 et UDP</b>
+              <span>9 à 2 octets</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="rule ip" data-title="L’en-tête IPv6 compressé" data-tip="16 bits qui disent comment reconstruire les 40 octets. Avec SCHC, la règle le contient." tabindex="0" role="img" aria-label="L’en-tête IPv6 compressé. 16 bits qui disent comment reconstruire les 40 octets. Avec SCHC, la règle le contient."><i>7e</i><i>33</i></span><span class="field" data-part="rule nhc" data-title="UDP compressé" data-tip="Annonce UDP, avec les deux ports en entier. Avec SCHC, la règle le contient." tabindex="0" role="img" aria-label="UDP compressé. Annonce UDP, avec les deux ports en entier. Avec SCHC, la règle le contient."><i>f0</i></span><span class="field" data-part="rule sport" data-title="Port source : 40000" data-tip="Avec SCHC, la règle le contient." tabindex="0" role="img" aria-label="Port source : 40000. Avec SCHC, la règle le contient."><i>9c</i><i>40</i></span><span class="field" data-part="rule dport" data-title="Port de destination : 40001" data-tip="Avec SCHC, la règle le contient." tabindex="0" role="img" aria-label="Port de destination : 40001. Avec SCHC, la règle le contient."><i>9c</i><i>41</i></span><span class="field" data-part="rule usum" data-title="Somme de contrôle UDP" data-tip="Avec SCHC, le destinataire la recalcule." tabindex="0" role="img" aria-label="Somme de contrôle UDP. Avec SCHC, le destinataire la recalcule."><i>6d</i><i>a4</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="dispatch" data-title="Dispatch SCHC" data-tip="Annonce un paquet compressé avec SCHC. Les paquets 6LoWPAN commencent par une autre valeur : les deux peuvent donc partager un réseau." tabindex="0" role="img" aria-label="Dispatch SCHC. Annonce un paquet compressé avec SCHC. Les paquets 6LoWPAN commencent par une autre valeur : les deux peuvent donc partager un réseau."><i>44</i></span><span class="field" data-part="rule" data-title="RuleID : 1" data-tip="Le numéro de la règle. Le destinataire la consulte et y trouve tout ce que disent les 9 octets de 6LoWPAN." tabindex="0" role="img" aria-label="RuleID : 1. Le numéro de la règle. Le destinataire la consulte et y trouve tout ce que disent les 9 octets de 6LoWPAN."><i>01</i></span>
+            </div>
+          </div>
+          <div class="group green">
+            <p><b>Message</b>
+              <span>13 octets</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="data" data-title="Le message, 13 octets" data-tip="Aucun des deux n’y touche." tabindex="0" role="img" aria-label="Le message, 13 octets. Aucun des deux n’y touche."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="data" data-title="Le message, 13 octets" data-tip="Aucun des deux n’y touche."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+            </div>
+          </div>
+          <div class="group radio">
+            <p><b>Somme de contrôle radio</b>
+              <span>2 octets</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="check" data-title="Somme de contrôle radio" data-tip="Calculée sur toute la trame. Les trames diffèrent, donc les sommes aussi." tabindex="0" role="img" aria-label="Somme de contrôle radio. Calculée sur toute la trame. Les trames diffèrent, donc les sommes aussi."><i>0b</i><i>7d</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="check" data-title="Somme de contrôle radio" data-tip="Calculée sur toute la trame. Les trames diffèrent, donc les sommes aussi."><i>13</i><i>12</i></span>
+            </div>
+          </div>
+        </div>
+        <p class="note">La trame 6LoWPAN vient de smoltcp. La trame SCHC est calculée selon la RFC 8724 et la version 15 du draft, avec une règle que j’ai inventée pour ce message. 6LoWPAN peut aussi descendre plus bas : 4 octets dans le meilleur cas, avec des ports d’une petite plage et sans la somme de contrôle UDP.</p>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="what-is-in-a-rule">Ce que contient une règle</h2>
+          <p>6LoWPAN a des raccourcis fixes pour les en-têtes courants partout. SCHC n’en a pas : vous écrivez vous-même des règles pour les paquets de votre réseau, et les gardez des deux côtés. C’est le « static context » du nom complet, Static Context Header Compression.</p>
+          <p>Une règle a une ligne pour chaque champ des en-têtes. On y trouve la valeur attendue, une vérification pour l’expéditeur et une action : ce qu’il faut envoyer, et comment le destinataire retrouve le champ. L’expéditeur ne peut utiliser une règle que si elle a les mêmes champs que le paquet et que chaque vérification réussit.</p>
+          <h3>La règle 1 n’envoie que son numéro</h3>
+          <p>Cette règle correspond au message ci-dessus. Le destinataire retrouve les 48 octets à trois endroits, donc seul le numéro de la règle est envoyé. Survolez ou touchez un octet ou une ligne pour voir ce qui va ensemble.</p>
+          <div class="rule-lines explained">
+            <div class="packet">
+              <p><b>IPv6</b> 40 octets
+              </p>
+              <div class="bytes"><span class="pink" data-part="ver" data-title="Version" data-tip="Toujours 6 en IPv6 : il n’y a rien à vérifier." tabindex="0" role="img" aria-label="Version. Toujours 6 en IPv6 : il n’y a rien à vérifier."><i>60</i></span><span class="pink" data-part="tc" data-title="Traffic class, flow label" data-tip="Ce capteur laisse les deux à 0." tabindex="0" role="img" aria-label="Traffic class, flow label. Ce capteur laisse les deux à 0."><i>00</i><i>00</i><i>00</i></span><span class="green" data-part="length" data-title="Longueurs, dans IPv6 et UDP" data-tip="Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message." tabindex="0" role="img" aria-label="Longueurs, dans IPv6 et UDP. Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message."><i>00</i><i>15</i></span><span class="pink" data-part="next" data-title="Next header" data-tip="Un paquet qui transporte autre chose qu’UDP ne correspond pas à cette règle." tabindex="0" role="img" aria-label="Next header. Un paquet qui transporte autre chose qu’UDP ne correspond pas à cette règle."><i>11</i></span><span class="pink" data-part="hop" data-title="Hop limit" data-tip="La valeur de départ du capteur. Le message va chez un voisin, donc aucun routeur ne la diminue." tabindex="0" role="img" aria-label="Hop limit. La valeur de départ du capteur. Le message va chez un voisin, donc aucun routeur ne la diminue."><i>40</i></span><span class="pink" data-part="prefix" data-title="Première moitié des deux adresses" data-tip="Le préfixe des adresses link-local, qui ne servent qu’entre voisins." tabindex="0" role="img" aria-label="Première moitié des deux adresses. Le préfixe des adresses link-local, qui ne servent qu’entre voisins."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-part="iid" data-title="Seconde moitié des deux adresses" data-tip="Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire." tabindex="0" role="img" aria-label="Seconde moitié des deux adresses. Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire."><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="pink" data-part="prefix" data-title="Première moitié des deux adresses" data-tip="Le préfixe des adresses link-local, qui ne servent qu’entre voisins." tabindex="0" role="img" aria-label="Première moitié des deux adresses. Le préfixe des adresses link-local, qui ne servent qu’entre voisins."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-part="iid" data-title="Seconde moitié des deux adresses" data-tip="Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire." tabindex="0" role="img" aria-label="Seconde moitié des deux adresses. Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire."><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+              </div>
+              <p><b>UDP</b> 8 octets
+              </p>
+              <div class="bytes"><span class="pink" data-part="sport" data-title="Port source" data-tip="Les deux octets 9c 40." tabindex="0" role="img" aria-label="Port source. Les deux octets 9c 40."><i>9c</i><i>40</i></span><span class="pink" data-part="dport" data-title="Port de destination" data-tip="Les deux octets 9c 41." tabindex="0" role="img" aria-label="Port de destination. Les deux octets 9c 41."><i>9c</i><i>41</i></span><span class="green" data-part="length" data-title="Longueurs, dans IPv6 et UDP" data-tip="Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message." tabindex="0" role="img" aria-label="Longueurs, dans IPv6 et UDP. Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message."><i>00</i><i>15</i></span><span class="green" data-part="sum" data-title="Somme de contrôle UDP" data-tip="Calculée en dernier, quand tous les autres champs sont rétablis." tabindex="0" role="img" aria-label="Somme de contrôle UDP. Calculée en dernier, quand tous les autres champs sont rétablis."><i>6d</i><i>a4</i></span>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Champ</th>
+                  <th scope="col">Valeur</th>
+                  <th scope="col">Vérification</th>
+                </tr>
+              </thead>
+              <tbody class="pink">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 26 octets dans la règle</b> <code class="byte">not-sent</code><span>Le destinataire les copie de sa propre règle 1.</span>
+                  </th>
+                </tr>
+                <tr data-part="ver" data-title="Version" data-tip="Toujours 6 en IPv6 : il n’y a rien à vérifier.">
+                  <th scope="row">Version</th>
+                  <td><code class="value">6</code></td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+                <tr data-part="tc" data-title="Traffic class, flow label" data-tip="Ce capteur laisse les deux à 0.">
+                  <th scope="row">Traffic class, flow label</th>
+                  <td><code class="value">0</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="next" data-title="Next header" data-tip="Un paquet qui transporte autre chose qu’UDP ne correspond pas à cette règle.">
+                  <th scope="row">Next header</th>
+                  <td><code class="value">17</code>, pour UDP</td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="hop" data-title="Hop limit" data-tip="La valeur de départ du capteur. Le message va chez un voisin, donc aucun routeur ne la diminue.">
+                  <th scope="row">Hop limit</th>
+                  <td><code class="value">64</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="prefix" data-title="Première moitié des deux adresses" data-tip="Le préfixe des adresses link-local, qui ne servent qu’entre voisins.">
+                  <th scope="row">Première moitié des deux adresses</th>
+                  <td><code class="value">fe80::/64</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="sport" data-title="Port source" data-tip="Les deux octets 9c 40.">
+                  <th scope="row">Port source</th>
+                  <td><code class="value">40000</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="dport" data-title="Port de destination" data-tip="Les deux octets 9c 41.">
+                  <th scope="row">Port de destination</th>
+                  <td><code class="value">40001</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+              </tbody>
+              <tbody class="blue">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 16 octets tirés de l’en-tête radio</b> <code class="byte">DevIID</code> <code class="byte">AppIID</code><span>Le destinataire les construit à partir des adresses radio, déjà présentes dans chaque trame.</span>
+                  </th>
+                </tr>
+                <tr data-part="iid" data-title="Seconde moitié des deux adresses" data-tip="Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire.">
+                  <th scope="row">Seconde moitié des deux adresses</th>
+                  <td>aucune</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+              </tbody>
+              <tbody class="green">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 6 octets calculés</b> <code class="byte">compute-*</code><span>Le destinataire les déduit du reste du paquet.</span>
+                  </th>
+                </tr>
+                <tr data-part="length" data-title="Longueurs, dans IPv6 et UDP" data-tip="Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message.">
+                  <th scope="row">Longueurs, dans IPv6 et UDP</th>
+                  <td>aucune</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+                <tr data-part="sum" data-title="Somme de contrôle UDP" data-tip="Calculée en dernier, quand tous les autres champs sont rétablis.">
+                  <th scope="row">Somme de contrôle UDP</th>
+                  <td>aucune</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Les cases grises contiennent les noms de la RFC 8724. Avec « ignore », l’expéditeur ne vérifie pas la valeur. Le premier octet de l’en-tête IPv6 contient la version et le début du traffic class. Dans une vraie règle, les lignes suivent l’ordre des en-têtes et donnent aussi la longueur, la position et le sens de chaque champ. Les deux côtés s’y appellent Dev et App plutôt que source et destination, pour qu’une règle puisse servir dans les deux sens.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="all-checks-and-actions">Toutes les vérifications et actions</h2>
+          <p>Dans la règle 1, chaque champ est connu d’avance. Une règle peut aussi laisser de la marge pour un champ qui change. Des bits voyagent alors avec le numéro de la règle : le résidu. Moins on en sait sur un champ, plus il prend de bits.</p>
+          <p>Voici les quatre vérifications et les sept actions de la RFC 8724.</p>
+          <table class="recipes">
+            <thead>
+              <tr>
+                <th scope="col">Le champ</th>
+                <th scope="col">L’expéditeur vérifie</th>
+                <th scope="col">Dans l’air</th>
+                <th scope="col">Le destinataire</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Rien n’est envoyé</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Toujours pareil</b><span>Le port <code class="value">40001</code></span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">equal</code><span>Est-ce <code class="value">40001</code> ?</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 bits sur 16</span></td>
+                <td data-name="Le destinataire"><code class="byte">not-sent</code> <span>Prend la valeur de la règle.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Se déduit du reste</b><span>Une longueur, ou la somme de contrôle UDP</span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">ignore</code><span>Rien à vérifier.</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 bits sur 16</span></td>
+                <td data-name="Le destinataire"><code class="byte">compute-*</code> <span>Le calcule à partir du paquet.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Déjà dans l’en-tête radio</b><span>La seconde moitié d’une adresse IPv6</span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">ignore</code><span>Rien à vérifier.</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 bits sur 64</span></td>
+                <td data-name="Le destinataire"><code class="byte">DevIID</code> <code class="byte">AppIID</code> <span>Le construit à partir d’une adresse radio.</span>
+                </td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Quelques bits sont envoyés</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Une valeur parmi quelques-unes</b><span>Quatre ports connus</span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">match-mapping</code><span>Est-ce dans la liste ?</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="orange"></i><i class="orange"></i></span><span>2 bits sur 16</span></td>
+                <td data-name="Le destinataire"><code class="byte">mapping-sent</code> <span>Reçoit la place dans la liste, et y cherche la valeur.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Commence pareil</b><span>Les ports <code class="value">40000</code> à <code class="value">40015</code></span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">MSB(12)</code><span>Les 12 premiers bits sont-ils bons ?</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i></span><span>4 bits sur 16</span></td>
+                <td data-name="Le destinataire"><code class="byte">LSB</code> <span>Ajoute devant les 12 premiers bits de la règle.</span>
+                </td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Le champ entier est envoyé</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Peut être n’importe quoi</b><span>N’importe quel port</span></th>
+                <td data-name="L’expéditeur vérifie"><code class="byte">ignore</code><span>Rien à vérifier.</span></td>
+                <td data-name="Dans l’air"><span class="bits-sent" aria-hidden="true"><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i></span><span>16 bits sur 16</span></td>
+                <td data-name="Le destinataire"><code class="byte">value-sent</code> <span>Utilise ce qui arrive.</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note">MSB sont les premiers bits (de poids fort) d’un champ, LSB les derniers. L’étoile de « compute-* » désigne le champ à calculer. Des drafts plus récents proposent d’autres vérifications et actions, par exemple pour les adresses attribuées par un réseau.</p>
+          <h3>Trois sortes de règles</h3>
+          <div class="kinds">
+            <div><b>Compression</b>
+              <p>A une ligne pour chaque champ des en-têtes, comme la règle 1.</p>
+            </div>
+            <div><b>Sans compression</b>
+              <p>Un simple numéro, pour les paquets qui ne correspondent à aucune autre règle. Les en-têtes suivent en entier.</p>
+            </div>
+            <div><b>Fragmentation</b>
+              <p>Dit comment découper un paquet trop grand. Le draft pour IEEE 802.15.4 ne les utilise pas : il garde les fragments de 6LoWPAN.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="when-a-packet-does-not-match">Quand un paquet ne correspond pas</h2>
+          <p>Ici, le même message part vers trois ports différents, dans un réseau à deux règles. La règle 2 est une copie de la règle 1 qui laisse libres les 4 derniers bits des deux ports.</p>
+          <div class="fields">
+            <div class="field-row"><b>Vers le port <code class="value">40001</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">01</i>
+              </div>
+              <p>La règle 1 convient exactement, donc 2 octets suffisent.</p>
+            </div>
+            <div class="field-row"><b>Vers le port <code class="value">40005</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">02</i><i class="orange">05</i>
+              </div>
+              <p>La règle 2 accepte tous les ports de <code class="value">40000</code> à <code class="value">40015</code>, des deux côtés. Les 4 derniers bits de chaque port sont envoyés, ici <code class="value">0</code> et <code class="value">5</code>, ce qui fait 3 octets.</p>
+            </div>
+            <div class="field-row"><b>Vers le port <code class="value">5683</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">00</i><i class="green">60</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">15</i><i class="green">11</i><i class="green">40</i><i class="green">fe</i><i class="green">80</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">01</i><i class="green">fe</i><i class="green">80</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">02</i><i class="green">9c</i><i class="green">40</i><i class="green">16</i><i class="green">33</i><i class="green">00</i><i class="green">15</i><i class="green">f3</i><i class="green">b2</i>
+              </div>
+              <p>Aucune règle ne convient. Un numéro, ici <code class="value">0</code>, est réservé à ce cas. Les 48 octets le suivent, donc les en-têtes en prennent 50.</p>
+            </div>
+          </div>
+          <ul class="legend">
+            <li class="blue"><i></i> dispatch SCHC</li>
+            <li class="pink"><i></i> RuleID</li>
+            <li class="orange"><i></i> résidu</li>
+            <li class="green"><i></i> en-têtes non compressés</li>
+          </ul>
+          <p class="note">Une seule valeur qu’aucune règle ne prévoit fait passer les en-têtes de 2 octets à 50. SCHC convient donc surtout au trafic que l’on connaît bien, comme un capteur qui envoie toujours ses données au même serveur.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="with-a-router-in-between">Avec un routeur entre les deux</h2>
+          <p>Entre deux voisins, la trame ci-dessus suffit. Cela se complique quand A et C sont trop éloignés, et qu’un routeur doit transmettre le paquet.</p>
+          <div class="relay" role="img" aria-label="A envoie un paquet avec la règle 3 et un message à un routeur. Le routeur ne sait pas où l’envoyer."><b class="device">A</b><span class="wire"><span class="worded"><span class="number">règle 3</span><span class="content">message</span></span></span><b class="device wide">Routeur</b><span class="wire"><b>?</b></span><b class="device">C</b></div>
+          <p>L’adresse de C se trouve dans la règle 3, et pas dans le paquet. Un routeur sans cette règle ne peut pas savoir où envoyer le paquet. Le draft propose trois solutions, et un réseau en choisit une. La partie jaune est ce que lit le routeur.</p>
+          <div class="ways">
+            <div>
+              <h3>Le routeur connaît la règle</h3>
+              <div class="worded"><span class="read">règle 3</span><span class="content">message</span>
+              </div>
+              <p>Le routeur garde aussi la règle 3, et y trouve C. Rien n’est ajouté au paquet, mais chaque routeur doit garder toutes les règles du réseau.</p>
+              <p class="fact"><b>Octets en plus :</b> aucun</p>
+              <p class="fact"><b>Convient à :</b> les petits réseaux où les règles changent rarement</p>
+              <p class="fact"><b>Dans le draft :</b> <span lang="en">Straightforward Route-Over (SRO)</span></p>
+            </div>
+            <div>
+              <h3>Le paquet dit où est C</h3>
+              <div class="worded"><span class="read">vers C</span><span class="number">règle 3</span><span class="content">message</span>
+              </div>
+              <p>A laisse l’adresse de C dans le paquet, là où chaque routeur peut la trouver. Les routeurs n’ont besoin d’aucune règle, mais le paquet s’allonge.</p>
+              <p class="fact"><b>Octets en plus :</b> 2 à 2,5, plus le hop limit et le plus souvent une partie de l’adresse</p>
+              <p class="fact"><b>Convient à :</b> les réseaux plus grands où les appareils communiquent aussi entre eux</p>
+              <p class="fact"><b>Dans le draft :</b> <span lang="en">Pointer-based Route-Over (PRO)</span></p>
+            </div>
+            <div>
+              <h3>Un seul appareil connaît toutes les règles</h3>
+              <p class="leg">D’abord vers la racine</p>
+              <div class="worded"><span class="read">vers la racine</span><span class="number">règle 3</span><span class="content">message</span>
+              </div>
+              <p class="leg">Puis vers C</p>
+              <div class="worded"><span class="read">route vers C</span><span class="number">règle 3</span><span class="content">message</span>
+              </div>
+              <p>Chaque paquet va d’abord à la racine, le routeur au sommet du réseau. La racine connaît la règle 3 et inscrit la route vers C sur le paquet. Les autres routeurs suivent simplement ce qui est écrit devant.</p>
+              <p class="fact"><b>Octets en plus :</b> au moins 7 jusqu’à la racine, 11 ensuite</p>
+              <p class="fact"><b>Convient à :</b> les réseaux avec RPL où la plupart des paquets vont vers la racine</p>
+              <p class="fact"><b>Dans le draft :</b> <span lang="en">Tunneled, RPL-based Route-Over (TRO)</span></p>
+            </div>
+          </div>
+          <p class="note">Les octets en plus sont les plus petits nombres de l’annexe du draft, par rapport à une trame entre voisins. Le draft traite aussi le routage sous IP, appelé mesh-under. La racine est expliquée dans
+            
+            <a href="/fr/rpl/">l’article sur RPL</a>.
+          </p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="no-checksum-to-catch-a-wrong-rule">Pas de somme de contrôle pour repérer une mauvaise règle</h2>
+          <p>Sur IEEE 802.15.4, le draft omet toujours la somme de contrôle UDP, parce que chaque saut vérifie déjà la somme de contrôle radio, qui détecte plus d’erreurs.</p>
+          <p>Cela protège les octets dans l’air. La somme UDP, elle, est calculée par le destinataire sur les en-têtes qu’il a reconstruits : elle est donc toujours juste. Soyez prudent quand vous mettez à jour les règles : si les deux côtés se retrouvent avec une version différente de la règle 1, le destinataire reconstruit de mauvais en-têtes et UDP ne remarque rien.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="how-do-the-rules-reach-the-devices">Comment les règles arrivent-elles sur les appareils ?</h2>
+          <p>Le draft pour IEEE 802.15.4 laisse la question ouverte. Le groupe de l’IETF responsable de SCHC n’a pas tranché non plus : selon son document d’architecture, les règles peuvent être stockées d’avance ou installées par un protocole.</p>
+          <p>La proposition la plus avancée est
+            
+            <a href="https://datatracker.ietf.org/doc/html/draft-toutain-schc-coreconf-management-03">la gestion des règles par CORECONF</a>, mise à jour le 16 décembre 2026. Deux appareils ajoutent et suppriment des règles l’un chez l’autre avec des messages CoAP. Ces messages sont eux aussi compressés avec SCHC, par des règles de gestion spéciales, et doivent être chiffrés.
+          </p>
+          <p>Elle règle aussi le problème ci-dessus. Une règle ne change jamais : une nouvelle version reçoit un nouveau numéro, et les deux côtés ne peuvent donc pas avoir des versions différentes de la même règle.</p>
+          <ol class="replacing">
+            <li>
+              <h3>Avant</h3>
+              <div class="side"><b>A</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span>
+              </div>
+              <p>Les deux côtés utilisent la règle 5, ajoutée plus tôt.</p>
+            </li>
+            <li>
+              <h3>Ajouter</h3>
+              <div class="side"><b>A</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span><span class="waiting" title="en attente de B" role="img" aria-label="Règle 6 : en attente de B">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span><span class="used" title="utilisée" role="img" aria-label="Règle 6 : utilisée">6</span>
+              </div>
+              <p>A envoie à B la nouvelle version, comme règle 6. A ne l’utilise pas encore.</p>
+            </li>
+            <li>
+              <h3>Confirmer</h3>
+              <div class="side"><b>A</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span><span class="used" title="utilisée" role="img" aria-label="Règle 6 : utilisée">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="utilisée" role="img" aria-label="Règle 5 : utilisée">5</span><span class="used" title="utilisée" role="img" aria-label="Règle 6 : utilisée">6</span>
+              </div>
+              <p>B confirme. Les deux côtés peuvent maintenant utiliser la règle 6.</p>
+            </li>
+            <li>
+              <h3>Supprimer</h3>
+              <div class="side"><b>A</b><span class="blocked" title="supprimée, numéro bloqué" role="img" aria-label="Règle 5 : supprimée, numéro bloqué">5</span><span class="used" title="utilisée" role="img" aria-label="Règle 6 : utilisée">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="blocked" title="supprimée, numéro bloqué" role="img" aria-label="Règle 5 : supprimée, numéro bloqué">5</span><span class="used" title="utilisée" role="img" aria-label="Règle 6 : utilisée">6</span>
+              </div>
+              <p>La règle 5 disparaît. Son numéro reste bloqué tant qu’un ancien paquet peut encore arriver.</p>
+            </li>
+          </ol>
+          <ul class="legend states">
+            <li><i class="used"></i> utilisée</li>
+            <li><i class="waiting"></i> en attente de B</li>
+            <li><i class="blocked"></i> supprimée, numéro bloqué</li>
+          </ul>
+          <h3>Ce qui manque encore</h3>
+          <p>Les premières règles, y compris les règles de gestion, doivent toujours se trouver sur les deux appareils avant le démarrage. La proposition concerne deux appareils qui partagent des règles, et ne dit rien d’un réseau maillé où chaque routeur en a besoin.</p>
+          <p>Ce n’est pas encore un document officiel du groupe. À
+            
+            <a href="https://datatracker.ietf.org/doc/minutes-127-schc/">sa réunion de novembre 2026</a>, la question s’est posée de savoir comment faire sur les appareils sans CORECONF.
+          </p>
+          <p>Le draft pour IEEE 802.15.4 n’est pas terminé non plus. Cet article suit la version 15, de novembre 2026. La valeur <code class="value">44</code> du dispatch n’est encore qu’une demande, et peut changer.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="compress-it-yourself">À vous de compresser</h2>
+          <p>Voici de nouveau les 48 octets d’en-têtes. Pointez un champ pour voir pourquoi il correspond à la règle 1, et cliquez pour le cocher. L’expéditeur ne peut utiliser la règle que si tous correspondent.</p>
+          <div class="squeeze" data-words="{&quot;start&quot;:&quot;Pointez une partie pour voir ce qu’elle devient. Cliquez pour la compresser.&quot;,&quot;done&quot;:&quot;48 octets sont devenus 2. Pointez le résultat pour voir ce que signifie chaque partie.&quot;,&quot;empty&quot;:[&quot;Pas encore là&quot;,&quot;Ceci apparaît quand les parties marquées sont compressées.&quot;]}">
+            <div>
+              <p class="what">Le paquet</p>
+              <div class="bytes from"><span class="pink" data-group="0" data-title="Version" data-text="Toujours 6 en IPv6 : il n’y a rien à vérifier." aria-label="Version"><i>60</i></span><span class="pink" data-group="0" data-title="Traffic class, flow label" data-text="Ce capteur laisse les deux à 0." aria-label="Traffic class, flow label"><i>00</i><i>00</i><i>00</i></span><span class="green" data-group="0" data-title="Longueurs, dans IPv6 et UDP" data-text="Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message." aria-label="Longueurs, dans IPv6 et UDP"><i>00</i><i>15</i></span><span class="pink" data-group="0" data-title="Next header" data-text="Un paquet qui transporte autre chose qu’UDP ne correspond pas à cette règle." aria-label="Next header"><i>11</i></span><span class="pink" data-group="0" data-title="Hop limit" data-text="La valeur de départ du capteur. Le message va chez un voisin, donc aucun routeur ne la diminue." aria-label="Hop limit"><i>40</i></span><span class="pink" data-group="0" data-title="Première moitié des deux adresses" data-text="Le préfixe des adresses link-local, qui ne servent qu’entre voisins." aria-label="Première moitié des deux adresses"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-group="0" data-title="Seconde moitié des deux adresses" data-text="Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire." aria-label="Seconde moitié des deux adresses"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="pink" data-group="0" data-title="Première moitié des deux adresses" data-text="Le préfixe des adresses link-local, qui ne servent qu’entre voisins." aria-label="Première moitié des deux adresses"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-group="0" data-title="Seconde moitié des deux adresses" data-text="Une moitié vient de l’adresse radio de l’expéditeur, l’autre de celle du destinataire." aria-label="Seconde moitié des deux adresses"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span><span class="pink" data-group="0" data-title="Port source" data-text="Les deux octets 9c 40." aria-label="Port source"><i>9c</i><i>40</i></span><span class="pink" data-group="0" data-title="Port de destination" data-text="Les deux octets 9c 41." aria-label="Port de destination"><i>9c</i><i>41</i></span><span class="green" data-group="0" data-title="Longueurs, dans IPv6 et UDP" data-text="Les deux valent ici 21 : 8 octets d’en-tête UDP et 13 de message." aria-label="Longueurs, dans IPv6 et UDP"><i>00</i><i>15</i></span><span class="green" data-group="0" data-title="Somme de contrôle UDP" data-text="Calculée en dernier, quand tous les autres champs sont rétablis." aria-label="Somme de contrôle UDP"><i>6d</i><i>a4</i></span>
+              </div>
+              <p class="what">Ce qui est envoyé</p>
+              <div class="bytes to"><span class="orange" data-out="0"><span data-piece="" data-title="Dispatch SCHC" data-text="Annonce un paquet compressé avec SCHC. Les paquets 6LoWPAN commencent par une autre valeur : les deux peuvent donc partager un réseau."><i>44</i></span><span data-piece="0 1 2 3 4 5 6 7 8 9 10 11 12" data-title="RuleID : 1" data-text="Le numéro de la règle. Le destinataire la consulte, et y trouve comment récupérer chaque champ."><i>01</i></span></span>
+              </div>
+            </div>
+            <div class="result">
+              <p class="total"><b>2</b> octets</p>
+              <p class="told" aria-live="polite">48 octets deviennent 2.</p>
+              <div class="controls-row" hidden>
+                <button type="button">Tout compresser</button>
+                <button type="button">Recommencer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="6lowpan-or-schc">6LoWPAN ou SCHC ?</h2>
+          <p>6LoWPAN demande peu de préparation et compresse aussi les paquets entre appareils qui ne se connaissent pas. SCHC a besoin d’une règle pour chaque sorte de paquet, et en tire davantage. Pour le message ci-dessus, cela fait 7 octets de moins par trame, soit de la place pour 102 octets de données au lieu de 95.</p>
+          <p>SCHC peut aussi compresser CoAP, un protocole que beaucoup de petits appareils utilisent au-dessus d’UDP. 6LoWPAN n’a pas de compression d’en-têtes conçue pour CoAP. Les deux peuvent se combiner : le draft permet à 6LoWPAN de compresser IPv6, et à SCHC les en-têtes UDP et CoAP. Les paquets trop grands sont toujours découpés en fragments à la façon de 6LoWPAN.</p>
+          <div class="actions"><a class="button" href="https://datatracker.ietf.org/doc/html/draft-ietf-6lo-schc-15dot4-15">Lire le draft</a></div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <h2 id="references">Références</h2>
+          <ol class="references">
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8724" lang="en">SCHC: Generic Framework for Static Context Header Compression and Fragmentation</a><span>RFC 8724, 2020</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8824" lang="en">Static Context Header Compression (SCHC) for the Constrained Application Protocol (CoAP)</a><span>RFC 8824, 2021</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-ietf-6lo-schc-15dot4-15" lang="en">Transmission of SCHC-compressed packets over IEEE 802.15.4 networks</a><span>Internet-Draft, version 15, 2026. Travail en cours.</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-toutain-schc-coreconf-management-03" lang="en">CORECONF Rule management for SCHC</a><span>Internet-Draft, version 3, 2026. Une proposition, pas encore adoptée.</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-ietf-schc-architecture-07" lang="en">Static Context Header Compression (SCHC) Architecture</a><span>Internet-Draft, version 7, 2026. Travail en cours.</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6282" lang="en">Compression Format for IPv6 Datagrams over IEEE 802.15.4-Based Networks</a><span>RFC 6282, 2011</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc4944" lang="en">Transmission of IPv6 Packets over IEEE 802.15.4 Networks</a><span>RFC 4944, 2007</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Vous avez trouvé une erreur ?</h2>
+          <p>Cet article suit la version 15 d’un draft qui change encore : certaines parties vieilliront. Corrections, questions et autres avis sont les bienvenus.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Comment%20fonctionne%20SCHC%20sur%20IEEE%20802.15.4" data-goatcounter-click="email-article">M’écrire</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Comment%20fonctionne%20SCHC%20sur%20IEEE%20802.15.4">Ouvrir une issue sur GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>À lire ensuite</h2><a href="/fr/#blog">Tous les articles</a>
+          </div>
+          <ul class="posts">
+            <li class="yellow">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect x="1" y="5" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect x="58.95275590551181" y="5" width="101.30708661417323" height="60" rx="3"></rect>
+                <rect x="162.25984251968504" y="5" width="18.15748031496063" height="60" rx="3"></rect>
+                <rect class="light" x="182.41732283464566" y="5" width="136.58267716535434" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:1.00" x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:20.50" x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:98px;--grow:1.14" x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
+                <rect class="light fit" style="--x:101px;--grow:0.58" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
+              </svg>
+              <h3><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a></h3>
+              <p>La méthode concurrente de SCHC, bit par bit.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/fr/rpl/">Comment fonctionne RPL</a></h3>
+              <p>Comment un réseau obtient une racine, et comment les paquets trouvent leur chemin entre les routeurs.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <script src="/script.js"></script>
+    <script>
+      try {
+        const referrer = sessionStorage.getItem('referrer');
+        sessionStorage.removeItem('referrer');
+        if (referrer) window.goatcounter = { referrer };
+      } catch {}
+    </script>
+    <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
+    <script src="/tips.js"></script>
+  </body>
+</html>

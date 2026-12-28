@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8">
+    <title>SCHC over IEEE 802.15.4: 48 bytes aan headers in 2</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14171f">
+    <meta name="description" content="Hoe SCHC (RFC 8724) IPv6- en UDP-headers vervangt door het nummer van een regel, hoe een IETF-draft het naar IEEE 802.15.4 brengt, en wat het kost.">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="canonical" href="https://thvdveld.be/nl/schc/">
+    <link rel="alternate" hreflang="en" href="https://thvdveld.be/schc/">
+    <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/schc/">
+    <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/schc/">
+    <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/schc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/nl/feed.xml">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="thvdveld.be">
+    <meta property="og:title" content="SCHC over IEEE 802.15.4: 48 bytes aan headers in 2">
+    <meta property="og:description" content="Hoe SCHC (RFC 8724) IPv6- en UDP-headers vervangt door het nummer van een regel, hoe een IETF-draft het naar IEEE 802.15.4 brengt, en wat het kost.">
+    <meta property="og:url" content="https://thvdveld.be/nl/schc/">
+    <meta property="og:locale" content="nl_BE">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/schc-nl.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Hoe SCHC werkt op IEEE 802.15.4">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/nl/schc/#article","url":"https://thvdveld.be/nl/schc/","headline":"SCHC over IEEE 802.15.4: 48 bytes aan headers in 2","description":"Hoe SCHC (RFC 8724) IPv6- en UDP-headers vervangt door het nummer van een regel, hoe een IETF-draft het naar IEEE 802.15.4 brengt, en wat het kost.","inLanguage":"nl","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/schc-nl.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["SCHC","RFC 8724","6LoWPAN","IPv6","IEEE 802.15.4"]}</script>
+    <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles.css">
+    <script>
+      {
+        let saved = null;
+        try { saved = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].find(t => t === saved)
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      }
+      
+      
+    </script>
+  </head>
+  <body>
+    <header class="wrap"><a class="home" href="/nl/">thvdveld.be</a>
+      <nav><a href="/nl/#blog" aria-current="true">Blog</a><a href="/nl/about/">Over mij</a><a href="/nl/#contact">Contact</a></nav>
+      <div class="controls">
+        <div class="languages" role="group" aria-label="Taal"><a href="/nl/schc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands" aria-current="page">NL</a><a href="/schc/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/schc/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
+        <button class="theme" type="button" aria-label="Donkere versie">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle class="sun" cx="12" cy="12" r="4.2"></circle>
+            <path class="sun" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"></path>
+            <path class="moon" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="article">
+      <div class="hero wrap">
+        <h1>SCHC: vervang 48 bytes aan headers door een regelnummer</h1>
+        <p class="lead">6LoWPAN maakt van 48 bytes aan IPv6- en UDP-headers er 9. SCHC, uitgesproken als <span class="ipa">/ʃik/</span>, kan het in 2, als beide kanten vooraf weten hoe de headers eruitzien. Het is gemaakt voor netwerken met een groot bereik, en een IETF-draft brengt het nu naar IEEE 802.15.4.</p>
+        <p class="minutes" data-words="{n} minuten lezen"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">In dit artikel</p>
+          <ol>
+            <li><a href="#the-same-message-now-with-schc">Dezelfde boodschap, nu met SCHC</a></li>
+            <li><a href="#what-is-in-a-rule">Wat er in een regel staat</a></li>
+            <li><a href="#all-checks-and-actions">Alle controles en acties</a></li>
+            <li><a href="#when-a-packet-does-not-match">Als een pakket niet overeenkomt</a></li>
+            <li><a href="#with-a-router-in-between">Met een router ertussen</a></li>
+            <li><a href="#no-checksum-to-catch-a-wrong-rule">Geen checksum om een foute regel te vinden</a></li>
+            <li><a href="#how-do-the-rules-reach-the-devices">Hoe komen de regels op de toestellen?</a></li>
+            <li><a href="#compress-it-yourself">Comprimeer het nu zelf</a></li>
+            <li><a href="#6lowpan-or-schc">6LoWPAN of SCHC?</a></li>
+            <li><a href="#references">Referenties</a></li>
+          </ol>
+        </nav>
+      </div>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">In dit artikel</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#the-same-message-now-with-schc">Dezelfde boodschap, nu met SCHC</a></li>
+            <li><a href="#what-is-in-a-rule">Wat er in een regel staat</a></li>
+            <li><a href="#all-checks-and-actions">Alle controles en acties</a></li>
+            <li><a href="#when-a-packet-does-not-match">Als een pakket niet overeenkomt</a></li>
+            <li><a href="#with-a-router-in-between">Met een router ertussen</a></li>
+            <li><a href="#no-checksum-to-catch-a-wrong-rule">Geen checksum om een foute regel te vinden</a></li>
+            <li><a href="#how-do-the-rules-reach-the-devices">Hoe komen de regels op de toestellen?</a></li>
+            <li><a href="#compress-it-yourself">Comprimeer het nu zelf</a></li>
+            <li><a href="#6lowpan-or-schc">6LoWPAN of SCHC?</a></li>
+            <li><a href="#references">Referenties</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="nog {n} min"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>In het kort</h2>
+        <ul>
+          <li>Voor dezelfde boodschap heeft 6LoWPAN 9 bytes nodig voor de IPv6- en UDP-headers. SCHC heeft er 2 nodig.</li>
+          <li>Dat werkt alleen als beide kanten dezelfde regels bewaren. Een pakket dat bij geen enkele regel past, kost 50 bytes.</li>
+          <li>Hoe de regels op de toestellen komen, wordt nog uitgewerkt, en de draft voor IEEE 802.15.4 is niet af.</li>
+        </ul>
+      </section>
+      <section class="wrap">
+        <h2 id="the-same-message-now-with-schc">Dezelfde boodschap, nu met SCHC</h2>
+        <p>Dit is de boodschap uit
+          
+          <a href="/nl/6lowpan/">het artikel over 6LoWPAN</a>: een sensor stuurt zijn buur de temperatuur. Zonder compressie is het frame 85 bytes lang, met 6LoWPAN 45, en met SCHC 38. Wijs een deel aan, of tik erop, voor meer uitleg.
+        </p>
+        <div class="message explained">
+          <div class="sides" aria-hidden="true"><span></span><b>Met 6LoWPAN, 45 bytes</b><b>Met SCHC, 38 bytes</b></div>
+          <div class="group radio">
+            <p><b>Radioheader</b>
+              <span>21 bytes</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="radio" data-title="Radioheader, 21 bytes" data-tip="In beide gelijk. Hij bevat de radioadressen, en daaruit worden de IPv6-adressen opgebouwd." tabindex="0" role="img" aria-label="Radioheader, 21 bytes. In beide gelijk. Hij bevat de radioadressen, en daaruit worden de IPv6-adressen opgebouwd."><i>41</i><i>cc</i><i>b3</i><i>ef</i><i>be</i><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="radio" data-title="Radioheader, 21 bytes" data-tip="In beide gelijk. Hij bevat de radioadressen, en daaruit worden de IPv6-adressen opgebouwd."><i>41</i><i>cc</i><i>b3</i><i>ef</i><i>be</i><i>02</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i><i>01</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+            </div>
+          </div>
+          <div class="group pink">
+            <p><b>IPv6- en UDP-headers</b>
+              <span>9 naar 2 bytes</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="rule ip" data-title="De gecomprimeerde IPv6-header" data-tip="16 bits die zeggen hoe de 40 bytes weer worden opgebouwd. Bij SCHC staat dit in de regel." tabindex="0" role="img" aria-label="De gecomprimeerde IPv6-header. 16 bits die zeggen hoe de 40 bytes weer worden opgebouwd. Bij SCHC staat dit in de regel."><i>7e</i><i>33</i></span><span class="field" data-part="rule nhc" data-title="Gecomprimeerde UDP" data-tip="Zegt dat UDP volgt, met beide poorten voluit. Bij SCHC staat dit in de regel." tabindex="0" role="img" aria-label="Gecomprimeerde UDP. Zegt dat UDP volgt, met beide poorten voluit. Bij SCHC staat dit in de regel."><i>f0</i></span><span class="field" data-part="rule sport" data-title="Bronpoort: 40000" data-tip="Bij SCHC staat dit in de regel." tabindex="0" role="img" aria-label="Bronpoort: 40000. Bij SCHC staat dit in de regel."><i>9c</i><i>40</i></span><span class="field" data-part="rule dport" data-title="Doelpoort: 40001" data-tip="Bij SCHC staat dit in de regel." tabindex="0" role="img" aria-label="Doelpoort: 40001. Bij SCHC staat dit in de regel."><i>9c</i><i>41</i></span><span class="field" data-part="rule usum" data-title="UDP-checksum" data-tip="Bij SCHC berekent de ontvanger hem opnieuw." tabindex="0" role="img" aria-label="UDP-checksum. Bij SCHC berekent de ontvanger hem opnieuw."><i>6d</i><i>a4</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="dispatch" data-title="SCHC-dispatch" data-tip="Zegt dat er een pakket volgt dat met SCHC gecomprimeerd is. 6LoWPAN-pakketten beginnen met een andere waarde, dus kunnen beide op één netwerk." tabindex="0" role="img" aria-label="SCHC-dispatch. Zegt dat er een pakket volgt dat met SCHC gecomprimeerd is. 6LoWPAN-pakketten beginnen met een andere waarde, dus kunnen beide op één netwerk."><i>44</i></span><span class="field" data-part="rule" data-title="RuleID: 1" data-tip="Het nummer van de regel. De ontvanger zoekt hem op en vindt alles wat de 9 bytes van 6LoWPAN zeggen." tabindex="0" role="img" aria-label="RuleID: 1. Het nummer van de regel. De ontvanger zoekt hem op en vindt alles wat de 9 bytes van 6LoWPAN zeggen."><i>01</i></span>
+            </div>
+          </div>
+          <div class="group green">
+            <p><b>Boodschap</b>
+              <span>13 bytes</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="data" data-title="De boodschap, 13 bytes" data-tip="Geen van beide raakt hem aan." tabindex="0" role="img" aria-label="De boodschap, 13 bytes. Geen van beide raakt hem aan."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="data" data-title="De boodschap, 13 bytes" data-tip="Geen van beide raakt hem aan."><i>7b<b>{</b></i><i>22<b>&quot;</b></i><i>74<b>t</b></i><i>65<b>e</b></i><i>6d<b>m</b></i><i>70<b>p</b></i><i>22<b>&quot;</b></i><i>3a<b>:</b></i><i>32<b>2</b></i><i>31<b>1</b></i><i>2e<b>.</b></i><i>35<b>5</b></i><i>7d<b>}</b></i></span>
+            </div>
+          </div>
+          <div class="group radio">
+            <p><b>Radiochecksum</b>
+              <span>2 bytes</span>
+            </p>
+            <div class="bytes"><span class="field" data-part="check" data-title="Radiochecksum" data-tip="Berekend over het hele frame. De frames verschillen, dus de checksums ook." tabindex="0" role="img" aria-label="Radiochecksum. Berekend over het hele frame. De frames verschillen, dus de checksums ook."><i>0b</i><i>7d</i></span>
+            </div>
+            <div class="bytes"><span class="field" data-part="check" data-title="Radiochecksum" data-tip="Berekend over het hele frame. De frames verschillen, dus de checksums ook."><i>13</i><i>12</i></span>
+            </div>
+          </div>
+        </div>
+        <p class="note">Het 6LoWPAN-frame komt uit smoltcp. Het SCHC-frame is berekend volgens RFC 8724 en versie 15 van de draft, met een regel die ik voor deze boodschap bedacht. 6LoWPAN kan ook lager: 4 bytes in het beste geval, met poorten uit een klein bereik en zonder de UDP-checksum.</p>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="what-is-in-a-rule">Wat er in een regel staat</h2>
+          <p>6LoWPAN heeft vaste verkortingen voor headers die overal gangbaar zijn. SCHC heeft er geen: je schrijft zelf regels voor de pakketten die jouw netwerk verstuurt, en bewaart die aan beide kanten. Dat is de “static context” in de volledige naam, Static Context Header Compression.</p>
+          <p>Een regel heeft één lijn voor elk veld van de headers. Daarin staan de verwachte waarde, een controle voor de afzender, en een actie: wat er verstuurd wordt, en hoe de ontvanger het veld terugkrijgt. De afzender kan een regel alleen gebruiken als die dezelfde velden heeft als het pakket, en elke controle klopt.</p>
+          <h3>Regel 1 verstuurt alleen zijn nummer</h3>
+          <p>Deze regel past bij de boodschap hierboven. De ontvanger haalt alle 48 bytes terug uit drie plaatsen, dus wordt alleen het regelnummer verstuurd. Wijs een byte of een lijn aan, of tik erop, om te zien wat bij elkaar hoort.</p>
+          <div class="rule-lines explained">
+            <div class="packet">
+              <p><b>IPv6</b> 40 bytes
+              </p>
+              <div class="bytes"><span class="pink" data-part="ver" data-title="Versie" data-tip="Altijd 6 bij IPv6, dus valt er niets te controleren." tabindex="0" role="img" aria-label="Versie. Altijd 6 bij IPv6, dus valt er niets te controleren."><i>60</i></span><span class="pink" data-part="tc" data-title="Traffic class, flow label" data-tip="Deze sensor laat beide op 0." tabindex="0" role="img" aria-label="Traffic class, flow label. Deze sensor laat beide op 0."><i>00</i><i>00</i><i>00</i></span><span class="green" data-part="length" data-title="Lengtes, in IPv6 en UDP" data-tip="Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap." tabindex="0" role="img" aria-label="Lengtes, in IPv6 en UDP. Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap."><i>00</i><i>15</i></span><span class="pink" data-part="next" data-title="Next header" data-tip="Een pakket met iets anders dan UDP past niet bij deze regel." tabindex="0" role="img" aria-label="Next header. Een pakket met iets anders dan UDP past niet bij deze regel."><i>11</i></span><span class="pink" data-part="hop" data-title="Hop limit" data-tip="De waarde waarmee de sensor begint. De boodschap gaat naar een buur, dus verlaagt geen router ze." tabindex="0" role="img" aria-label="Hop limit. De waarde waarmee de sensor begint. De boodschap gaat naar een buur, dus verlaagt geen router ze."><i>40</i></span><span class="pink" data-part="prefix" data-title="Eerste helft van beide adressen" data-tip="De prefix van link-local adressen, die alleen tussen buren werken." tabindex="0" role="img" aria-label="Eerste helft van beide adressen. De prefix van link-local adressen, die alleen tussen buren werken."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-part="iid" data-title="Tweede helft van beide adressen" data-tip="De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger." tabindex="0" role="img" aria-label="Tweede helft van beide adressen. De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger."><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="pink" data-part="prefix" data-title="Eerste helft van beide adressen" data-tip="De prefix van link-local adressen, die alleen tussen buren werken." tabindex="0" role="img" aria-label="Eerste helft van beide adressen. De prefix van link-local adressen, die alleen tussen buren werken."><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-part="iid" data-title="Tweede helft van beide adressen" data-tip="De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger." tabindex="0" role="img" aria-label="Tweede helft van beide adressen. De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger."><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span>
+              </div>
+              <p><b>UDP</b> 8 bytes
+              </p>
+              <div class="bytes"><span class="pink" data-part="sport" data-title="Bronpoort" data-tip="De twee bytes 9c 40." tabindex="0" role="img" aria-label="Bronpoort. De twee bytes 9c 40."><i>9c</i><i>40</i></span><span class="pink" data-part="dport" data-title="Doelpoort" data-tip="De twee bytes 9c 41." tabindex="0" role="img" aria-label="Doelpoort. De twee bytes 9c 41."><i>9c</i><i>41</i></span><span class="green" data-part="length" data-title="Lengtes, in IPv6 en UDP" data-tip="Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap." tabindex="0" role="img" aria-label="Lengtes, in IPv6 en UDP. Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap."><i>00</i><i>15</i></span><span class="green" data-part="sum" data-title="UDP-checksum" data-tip="Als laatste berekend, als alle andere velden er weer zijn." tabindex="0" role="img" aria-label="UDP-checksum. Als laatste berekend, als alle andere velden er weer zijn."><i>6d</i><i>a4</i></span>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Veld</th>
+                  <th scope="col">Waarde</th>
+                  <th scope="col">Controle</th>
+                </tr>
+              </thead>
+              <tbody class="pink">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 26 bytes in de regel</b> <code class="byte">not-sent</code><span>De ontvanger neemt ze over uit zijn eigen regel 1.</span>
+                  </th>
+                </tr>
+                <tr data-part="ver" data-title="Versie" data-tip="Altijd 6 bij IPv6, dus valt er niets te controleren.">
+                  <th scope="row">Versie</th>
+                  <td><code class="value">6</code></td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+                <tr data-part="tc" data-title="Traffic class, flow label" data-tip="Deze sensor laat beide op 0.">
+                  <th scope="row">Traffic class, flow label</th>
+                  <td><code class="value">0</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="next" data-title="Next header" data-tip="Een pakket met iets anders dan UDP past niet bij deze regel.">
+                  <th scope="row">Next header</th>
+                  <td><code class="value">17</code>, voor UDP</td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="hop" data-title="Hop limit" data-tip="De waarde waarmee de sensor begint. De boodschap gaat naar een buur, dus verlaagt geen router ze.">
+                  <th scope="row">Hop limit</th>
+                  <td><code class="value">64</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="prefix" data-title="Eerste helft van beide adressen" data-tip="De prefix van link-local adressen, die alleen tussen buren werken.">
+                  <th scope="row">Eerste helft van beide adressen</th>
+                  <td><code class="value">fe80::/64</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="sport" data-title="Bronpoort" data-tip="De twee bytes 9c 40.">
+                  <th scope="row">Bronpoort</th>
+                  <td><code class="value">40000</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+                <tr data-part="dport" data-title="Doelpoort" data-tip="De twee bytes 9c 41.">
+                  <th scope="row">Doelpoort</th>
+                  <td><code class="value">40001</code></td>
+                  <td><code class="byte">equal</code></td>
+                </tr>
+              </tbody>
+              <tbody class="blue">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 16 bytes uit de radioheader</b> <code class="byte">DevIID</code> <code class="byte">AppIID</code><span>De ontvanger bouwt ze op uit de radioadressen, die toch al in elk frame staan.</span>
+                  </th>
+                </tr>
+                <tr data-part="iid" data-title="Tweede helft van beide adressen" data-tip="De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger.">
+                  <th scope="row">Tweede helft van beide adressen</th>
+                  <td>geen</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+              </tbody>
+              <tbody class="green">
+                <tr>
+                  <th scope="rowgroup" colspan="3"><b><i></i> 6 bytes berekend</b> <code class="byte">compute-*</code><span>De ontvanger leidt ze af uit de rest van het pakket.</span>
+                  </th>
+                </tr>
+                <tr data-part="length" data-title="Lengtes, in IPv6 en UDP" data-tip="Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap.">
+                  <th scope="row">Lengtes, in IPv6 en UDP</th>
+                  <td>geen</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+                <tr data-part="sum" data-title="UDP-checksum" data-tip="Als laatste berekend, als alle andere velden er weer zijn.">
+                  <th scope="row">UDP-checksum</th>
+                  <td>geen</td>
+                  <td><code class="byte">ignore</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">In de grijze vakjes staan de namen uit RFC 8724. Bij “ignore” controleert de afzender de waarde niet. De eerste byte van de IPv6-header bevat de versie en het begin van de traffic class. In een echte regel volgen de lijnen de volgorde van de headers, en geven ze ook de lengte, positie en richting van elk veld. De twee kanten heten er Dev en App in plaats van bron en doel, zodat één regel in beide richtingen kan werken.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="all-checks-and-actions">Alle controles en acties</h2>
+          <p>In regel 1 is elk veld vooraf bekend. Een regel kan ook ruimte laten voor een veld dat verandert. Dan reizen er bits mee met het regelnummer: het residu. Hoe minder je van een veld weet, hoe meer bits het kost.</p>
+          <p>Dit zijn alle vier de controles en zeven acties van RFC 8724.</p>
+          <table class="recipes">
+            <thead>
+              <tr>
+                <th scope="col">Het veld</th>
+                <th scope="col">Afzender controleert</th>
+                <th scope="col">In de lucht</th>
+                <th scope="col">Ontvanger</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Er wordt niets verstuurd</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Altijd hetzelfde</b><span>Poort <code class="value">40001</code></span></th>
+                <td data-name="Afzender controleert"><code class="byte">equal</code><span>Is het <code class="value">40001</code>?</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 van 16 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">not-sent</code> <span>Neemt de waarde uit de regel.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Volgt uit de rest</b><span>Een lengte, of de UDP-checksum</span></th>
+                <td data-name="Afzender controleert"><code class="byte">ignore</code><span>Niets te controleren.</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 van 16 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">compute-*</code> <span>Berekent het uit het pakket.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Staat al in de radioheader</b><span>De tweede helft van een IPv6-adres</span></th>
+                <td data-name="Afzender controleert"><code class="byte">ignore</code><span>Niets te controleren.</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>0 van 64 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">DevIID</code> <code class="byte">AppIID</code> <span>Bouwt het op uit een radioadres.</span>
+                </td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Er worden enkele bits verstuurd</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Eén van enkele waarden</b><span>Vier bekende poorten</span></th>
+                <td data-name="Afzender controleert"><code class="byte">match-mapping</code><span>Staat het in de lijst?</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="orange"></i><i class="orange"></i></span><span>2 van 16 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">mapping-sent</code> <span>Krijgt de plaats in de lijst, en zoekt de waarde op.</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><b>Begint hetzelfde</b><span>Poorten <code class="value">40000</code> tot <code class="value">40015</code></span></th>
+                <td data-name="Afzender controleert"><code class="byte">MSB(12)</code><span>Kloppen de eerste 12 bits?</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i></span><span>4 van 16 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">LSB</code> <span>Zet de eerste 12 bits uit de regel ervoor.</span>
+                </td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr>
+                <th scope="rowgroup" colspan="4">Het hele veld wordt verstuurd</th>
+              </tr>
+              <tr>
+                <th scope="row"><b>Kan alles zijn</b><span>Om het even welke poort</span></th>
+                <td data-name="Afzender controleert"><code class="byte">ignore</code><span>Niets te controleren.</span></td>
+                <td data-name="In de lucht"><span class="bits-sent" aria-hidden="true"><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i><i class="orange"></i></span><span>16 van 16 bits</span></td>
+                <td data-name="Ontvanger"><code class="byte">value-sent</code> <span>Gebruikt wat aankomt.</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note">MSB zijn de eerste (meest significante) bits van een veld, LSB de laatste. Het sterretje in “compute-*” staat voor het veld dat berekend wordt. Nieuwere drafts stellen nog meer controles en acties voor, bijvoorbeeld voor adressen die een netwerk uitdeelt.</p>
+          <h3>Drie soorten regels</h3>
+          <div class="kinds">
+            <div><b>Compressie</b>
+              <p>Heeft een lijn voor elk veld van de headers, zoals regel 1.</p>
+            </div>
+            <div><b>Geen compressie</b>
+              <p>Alleen een nummer, voor pakketten die bij geen andere regel passen. De headers volgen voluit.</p>
+            </div>
+            <div><b>Fragmentatie</b>
+              <p>Zegt hoe een te groot pakket in stukken wordt geknipt. De draft voor IEEE 802.15.4 gebruikt ze niet: die houdt de fragmenten van 6LoWPAN.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="when-a-packet-does-not-match">Als een pakket niet overeenkomt</h2>
+          <p>Hier gaat dezelfde boodschap naar drie verschillende poorten, op een netwerk met twee regels. Regel 2 is een kopie van regel 1 die de laatste 4 bits van beide poorten openlaat.</p>
+          <div class="fields">
+            <div class="field-row"><b>Naar poort <code class="value">40001</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">01</i>
+              </div>
+              <p>Regel 1 past precies, dus 2 bytes volstaan.</p>
+            </div>
+            <div class="field-row"><b>Naar poort <code class="value">40005</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">02</i><i class="orange">05</i>
+              </div>
+              <p>Regel 2 aanvaardt alle poorten van <code class="value">40000</code> tot <code class="value">40015</code>, aan beide kanten. De laatste 4 bits van elke poort worden verstuurd, hier <code class="value">0</code> en <code class="value">5</code>. Dat maakt 3 bytes.</p>
+            </div>
+            <div class="field-row"><b>Naar poort <code class="value">5683</code></b>
+              <div class="bytes"><i class="blue">44</i><i class="pink">00</i><i class="green">60</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">15</i><i class="green">11</i><i class="green">40</i><i class="green">fe</i><i class="green">80</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">01</i><i class="green">fe</i><i class="green">80</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">00</i><i class="green">02</i><i class="green">9c</i><i class="green">40</i><i class="green">16</i><i class="green">33</i><i class="green">00</i><i class="green">15</i><i class="green">f3</i><i class="green">b2</i>
+              </div>
+              <p>Geen enkele regel past. Eén nummer, hier <code class="value">0</code>, is daarvoor voorbehouden. Alle 48 bytes volgen erop, dus de headers nemen er 50 in.</p>
+            </div>
+          </div>
+          <ul class="legend">
+            <li class="blue"><i></i> SCHC-dispatch</li>
+            <li class="pink"><i></i> RuleID</li>
+            <li class="orange"><i></i> residu</li>
+            <li class="green"><i></i> ongecomprimeerde headers</li>
+          </ul>
+          <p class="note">Door één waarde die in geen enkele regel past, gaan de headers van 2 bytes naar 50. SCHC werkt dus het best voor verkeer dat je goed kent, zoals een sensor die altijd aan dezelfde server rapporteert.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="with-a-router-in-between">Met een router ertussen</h2>
+          <p>Tussen twee buren volstaat het frame hierboven. Het wordt moeilijker als A en C te ver uit elkaar staan, en een router het pakket moet doorgeven.</p>
+          <div class="relay" role="img" aria-label="A stuurt een pakket met regel 3 en een boodschap naar een router. De router weet niet waar het heen moet."><b class="device">A</b><span class="wire"><span class="worded"><span class="number">regel 3</span><span class="content">boodschap</span></span></span><b class="device wide">Router</b><span class="wire"><b>?</b></span><b class="device">C</b></div>
+          <p>Het adres van C staat in regel 3, en niet in het pakket. Een router zonder die regel kan niet weten waar het pakket heen moet. De draft heeft drie oplossingen, en een netwerk kiest er één. Het gele deel is wat de router leest.</p>
+          <div class="ways">
+            <div>
+              <h3>De router kent de regel</h3>
+              <div class="worded"><span class="read">regel 3</span><span class="content">boodschap</span>
+              </div>
+              <p>De router bewaart regel 3 ook, en vindt C daarin. Er komt niets bij het pakket, maar elke router moet alle regels van het netwerk bewaren.</p>
+              <p class="fact"><b>Extra bytes:</b> geen</p>
+              <p class="fact"><b>Geschikt voor:</b> kleine netwerken waar de regels zelden veranderen</p>
+              <p class="fact"><b>In de draft:</b> <span lang="en">Straightforward Route-Over (SRO)</span></p>
+            </div>
+            <div>
+              <h3>Het pakket zegt waar C is</h3>
+              <div class="worded"><span class="read">naar C</span><span class="number">regel 3</span><span class="content">boodschap</span>
+              </div>
+              <p>A laat het adres van C in het pakket staan, waar elke router het kan vinden. De routers hebben geen regels nodig, maar het pakket wordt langer.</p>
+              <p class="fact"><b>Extra bytes:</b> 2 tot 2,5, plus de hop limit en meestal een deel van het adres</p>
+              <p class="fact"><b>Geschikt voor:</b> grotere netwerken waar toestellen ook met elkaar praten</p>
+              <p class="fact"><b>In de draft:</b> <span lang="en">Pointer-based Route-Over (PRO)</span></p>
+            </div>
+            <div>
+              <h3>Eén toestel kent alle regels</h3>
+              <p class="leg">Eerst naar de root</p>
+              <div class="worded"><span class="read">naar de root</span><span class="number">regel 3</span><span class="content">boodschap</span>
+              </div>
+              <p class="leg">Dan verder naar C</p>
+              <div class="worded"><span class="read">route naar C</span><span class="number">regel 3</span><span class="content">boodschap</span>
+              </div>
+              <p>Elk pakket gaat eerst naar de root, de bovenste router van het netwerk. De root kent regel 3 en schrijft de route naar C op het pakket. De andere routers volgen gewoon wat vooraan staat.</p>
+              <p class="fact"><b>Extra bytes:</b> minstens 7 naar de root, 11 vanaf daar</p>
+              <p class="fact"><b>Geschikt voor:</b> netwerken met RPL waar de meeste pakketten naar de root gaan</p>
+              <p class="fact"><b>In de draft:</b> <span lang="en">Tunneled, RPL-based Route-Over (TRO)</span></p>
+            </div>
+          </div>
+          <p class="note">De extra bytes zijn de kleinste aantallen uit de bijlage van de draft, boven op een frame tussen buren. De draft behandelt ook routering onder IP, mesh-under genoemd. Meer over de root staat in
+            
+            <a href="/nl/rpl/">het artikel over RPL</a>.
+          </p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="no-checksum-to-catch-a-wrong-rule">Geen checksum om een foute regel te vinden</h2>
+          <p>Over IEEE 802.15.4 laat de draft de UDP-checksum altijd weg, omdat elke hop al de radiochecksum controleert, en die meer fouten vindt.</p>
+          <p>Dat beschermt de bytes in de lucht. De UDP-checksum berekent de ontvanger zelf, over de headers die hij opbouwde, en die klopt dus altijd. Wees voorzichtig als je de regels bijwerkt: hebben beide kanten daarna een andere versie van regel 1, dan bouwt de ontvanger foute headers op zonder dat UDP het merkt.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="how-do-the-rules-reach-the-devices">Hoe komen de regels op de toestellen?</h2>
+          <p>De draft voor IEEE 802.15.4 laat dat open. Ook de IETF-werkgroep achter SCHC heeft nog niets gekozen: volgens haar architectuurdocument kunnen de regels vooraf opgeslagen zijn, of door een protocol geïnstalleerd worden.</p>
+          <p>Het verst gevorderde voorstel is
+            
+            <a href="https://datatracker.ietf.org/doc/html/draft-toutain-schc-coreconf-management-03">regelbeheer met CORECONF</a>, voor het laatst bijgewerkt op 16 december 2026. Twee toestellen voegen bij elkaar regels toe en verwijderen ze, met CoAP-berichten. Die worden zelf ook met SCHC gecomprimeerd, door speciale beheerregels, en moeten versleuteld zijn.
+          </p>
+          <p>Het pakt ook het probleem van hierboven aan. Een regel verandert nooit: een nieuwe versie krijgt een nieuw nummer, zodat beide kanten geen verschillende versies van dezelfde regel kunnen hebben.</p>
+          <ol class="replacing">
+            <li>
+              <h3>Vooraf</h3>
+              <div class="side"><b>A</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span>
+              </div>
+              <p>Beide kanten gebruiken regel 5, die eerder is toegevoegd.</p>
+            </li>
+            <li>
+              <h3>Toevoegen</h3>
+              <div class="side"><b>A</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span><span class="waiting" title="wacht op B" role="img" aria-label="Regel 6: wacht op B">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span><span class="used" title="in gebruik" role="img" aria-label="Regel 6: in gebruik">6</span>
+              </div>
+              <p>A stuurt B de nieuwe versie als regel 6. A gebruikt ze nog niet.</p>
+            </li>
+            <li>
+              <h3>Bevestigen</h3>
+              <div class="side"><b>A</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span><span class="used" title="in gebruik" role="img" aria-label="Regel 6: in gebruik">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="used" title="in gebruik" role="img" aria-label="Regel 5: in gebruik">5</span><span class="used" title="in gebruik" role="img" aria-label="Regel 6: in gebruik">6</span>
+              </div>
+              <p>B bevestigt. Nu kunnen beide kanten regel 6 gebruiken.</p>
+            </li>
+            <li>
+              <h3>Verwijderen</h3>
+              <div class="side"><b>A</b><span class="blocked" title="verwijderd, nummer geblokkeerd" role="img" aria-label="Regel 5: verwijderd, nummer geblokkeerd">5</span><span class="used" title="in gebruik" role="img" aria-label="Regel 6: in gebruik">6</span>
+              </div>
+              <div class="side"><b>B</b><span class="blocked" title="verwijderd, nummer geblokkeerd" role="img" aria-label="Regel 5: verwijderd, nummer geblokkeerd">5</span><span class="used" title="in gebruik" role="img" aria-label="Regel 6: in gebruik">6</span>
+              </div>
+              <p>Regel 5 verdwijnt. Het nummer blijft geblokkeerd tot er geen oud pakket meer kan aankomen.</p>
+            </li>
+          </ol>
+          <ul class="legend states">
+            <li><i class="used"></i> in gebruik</li>
+            <li><i class="waiting"></i> wacht op B</li>
+            <li><i class="blocked"></i> verwijderd, nummer geblokkeerd</li>
+          </ul>
+          <h3>Wat nog ontbreekt</h3>
+          <p>De eerste regels, ook de beheerregels, moeten nog altijd op beide toestellen staan voor ze starten. Het voorstel gaat over twee toestellen die regels delen, en zegt niets over een mesh waar elke router ze nodig heeft.</p>
+          <p>Het is nog geen officieel document van de werkgroep. Op
+            
+            <a href="https://datatracker.ietf.org/doc/minutes-127-schc/">haar vergadering in november 2026</a> kwam de vraag op hoe dit moet op toestellen zonder CORECONF.
+          </p>
+          <p>Ook de draft voor IEEE 802.15.4 is nog niet af. Dit artikel volgt versie 15, van november 2026. De waarde <code class="value">44</code> voor de dispatch is nog maar een aanvraag, en kan veranderen.</p>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="compress-it-yourself">Comprimeer het nu zelf</h2>
+          <p>Dit zijn opnieuw de 48 bytes aan headers. Wijs een veld aan om te zien waarom het bij regel 1 past, en klik om het af te vinken. Pas als alles past, mag de afzender de regel gebruiken.</p>
+          <div class="squeeze" data-words="{&quot;start&quot;:&quot;Wijs een deel aan om te zien wat ermee gebeurt. Klik om het te comprimeren.&quot;,&quot;done&quot;:&quot;48 bytes zijn er 2 geworden. Wijs het resultaat aan om te zien wat elk deel betekent.&quot;,&quot;empty&quot;:[&quot;Nog niet klaar&quot;,&quot;Dit komt er als de aangeduide delen gecomprimeerd zijn.&quot;]}">
+            <div>
+              <p class="what">Het pakket</p>
+              <div class="bytes from"><span class="pink" data-group="0" data-title="Versie" data-text="Altijd 6 bij IPv6, dus valt er niets te controleren." aria-label="Versie"><i>60</i></span><span class="pink" data-group="0" data-title="Traffic class, flow label" data-text="Deze sensor laat beide op 0." aria-label="Traffic class, flow label"><i>00</i><i>00</i><i>00</i></span><span class="green" data-group="0" data-title="Lengtes, in IPv6 en UDP" data-text="Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap." aria-label="Lengtes, in IPv6 en UDP"><i>00</i><i>15</i></span><span class="pink" data-group="0" data-title="Next header" data-text="Een pakket met iets anders dan UDP past niet bij deze regel." aria-label="Next header"><i>11</i></span><span class="pink" data-group="0" data-title="Hop limit" data-text="De waarde waarmee de sensor begint. De boodschap gaat naar een buur, dus verlaagt geen router ze." aria-label="Hop limit"><i>40</i></span><span class="pink" data-group="0" data-title="Eerste helft van beide adressen" data-text="De prefix van link-local adressen, die alleen tussen buren werken." aria-label="Eerste helft van beide adressen"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-group="0" data-title="Tweede helft van beide adressen" data-text="De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger." aria-label="Tweede helft van beide adressen"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>01</i></span><span class="pink" data-group="0" data-title="Eerste helft van beide adressen" data-text="De prefix van link-local adressen, die alleen tussen buren werken." aria-label="Eerste helft van beide adressen"><i>fe</i><i>80</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i></span><span class="blue" data-group="0" data-title="Tweede helft van beide adressen" data-text="De ene helft komt van het radioadres van de afzender, de andere van dat van de ontvanger." aria-label="Tweede helft van beide adressen"><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>00</i><i>02</i></span><span class="pink" data-group="0" data-title="Bronpoort" data-text="De twee bytes 9c 40." aria-label="Bronpoort"><i>9c</i><i>40</i></span><span class="pink" data-group="0" data-title="Doelpoort" data-text="De twee bytes 9c 41." aria-label="Doelpoort"><i>9c</i><i>41</i></span><span class="green" data-group="0" data-title="Lengtes, in IPv6 en UDP" data-text="Beide zijn hier 21: 8 bytes UDP-header en 13 bytes boodschap." aria-label="Lengtes, in IPv6 en UDP"><i>00</i><i>15</i></span><span class="green" data-group="0" data-title="UDP-checksum" data-text="Als laatste berekend, als alle andere velden er weer zijn." aria-label="UDP-checksum"><i>6d</i><i>a4</i></span>
+              </div>
+              <p class="what">Wat verstuurd wordt</p>
+              <div class="bytes to"><span class="orange" data-out="0"><span data-piece="" data-title="SCHC-dispatch" data-text="Zegt dat er een pakket volgt dat met SCHC gecomprimeerd is. 6LoWPAN-pakketten beginnen met een andere waarde, dus kunnen beide op één netwerk."><i>44</i></span><span data-piece="0 1 2 3 4 5 6 7 8 9 10 11 12" data-title="RuleID: 1" data-text="Het nummer van de regel. De ontvanger zoekt hem op, en vindt hoe hij elk veld terugkrijgt."><i>01</i></span></span>
+              </div>
+            </div>
+            <div class="result">
+              <p class="total"><b>2</b> bytes</p>
+              <p class="told" aria-live="polite">48 bytes worden er 2.</p>
+              <div class="controls-row" hidden>
+                <button type="button">Alles comprimeren</button>
+                <button type="button">Opnieuw</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2 id="6lowpan-or-schc">6LoWPAN of SCHC?</h2>
+          <p>6LoWPAN vraagt weinig voorbereiding, en comprimeert ook pakketten tussen toestellen die elkaar niet kennen. SCHC heeft een regel nodig voor elk soort pakket, en haalt er meer uit. Voor de boodschap hierboven is dat 7 bytes minder per frame, of plaats voor 102 bytes data in plaats van 95.</p>
+          <p>SCHC kan ook CoAP comprimeren, een protocol dat veel kleine toestellen boven op UDP gebruiken. 6LoWPAN heeft geen headercompressie die voor CoAP gemaakt is. De twee kunnen ook samenwerken: in de draft mag 6LoWPAN IPv6 comprimeren, en SCHC de UDP- en CoAP-headers. Te grote pakketten worden nog altijd op de manier van 6LoWPAN in fragmenten geknipt.</p>
+          <div class="actions"><a class="button" href="https://datatracker.ietf.org/doc/html/draft-ietf-6lo-schc-15dot4-15">Lees de draft</a></div>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap split">
+          <h2 id="references">Referenties</h2>
+          <ol class="references">
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8724" lang="en">SCHC: Generic Framework for Static Context Header Compression and Fragmentation</a><span>RFC 8724, 2020</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc8824" lang="en">Static Context Header Compression (SCHC) for the Constrained Application Protocol (CoAP)</a><span>RFC 8824, 2021</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-ietf-6lo-schc-15dot4-15" lang="en">Transmission of SCHC-compressed packets over IEEE 802.15.4 networks</a><span>Internet-Draft, versie 15, 2026. Nog in ontwikkeling.</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-toutain-schc-coreconf-management-03" lang="en">CORECONF Rule management for SCHC</a><span>Internet-Draft, versie 3, 2026. Een voorstel, nog niet aangenomen.</span>
+            </li>
+            <li><a href="https://datatracker.ietf.org/doc/html/draft-ietf-schc-architecture-07" lang="en">Static Context Header Compression (SCHC) Architecture</a><span>Internet-Draft, versie 7, 2026. Nog in ontwikkeling.</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc6282" lang="en">Compression Format for IPv6 Datagrams over IEEE 802.15.4-Based Networks</a><span>RFC 6282, 2011</span>
+            </li>
+            <li><a href="https://www.rfc-editor.org/rfc/rfc4944" lang="en">Transmission of IPv6 Packets over IEEE 802.15.4 Networks</a><span>RFC 4944, 2007</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Een fout gevonden?</h2>
+          <p>Dit artikel volgt versie 15 van een draft die nog verandert, dus delen ervan zullen verouderen. Verbeteringen, vragen en andere meningen zijn welkom.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Hoe%20SCHC%20werkt%20op%20IEEE%20802.15.4" data-goatcounter-click="email-article">Mail me</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Hoe%20SCHC%20werkt%20op%20IEEE%20802.15.4">Open een issue op GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>Lees verder</h2><a href="/nl/#blog">Alle artikels</a>
+          </div>
+          <ul class="posts">
+            <li class="yellow">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect x="1" y="5" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect x="58.95275590551181" y="5" width="101.30708661417323" height="60" rx="3"></rect>
+                <rect x="162.25984251968504" y="5" width="18.15748031496063" height="60" rx="3"></rect>
+                <rect class="light" x="182.41732283464566" y="5" width="136.58267716535434" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:1.00" x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:20.50" x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:98px;--grow:1.14" x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
+                <rect class="light fit" style="--x:101px;--grow:0.58" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
+              </svg>
+              <h3><a href="/nl/6lowpan/">Hoe 6LoWPAN werkt</a></h3>
+              <p>De methode waarmee SCHC concurreert, bit voor bit.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/nl/rpl/">Hoe RPL werkt</a></h3>
+              <p>Hoe een netwerk een wortel krijgt, en hoe pakketten hun weg vinden langs de routers.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <script src="/script.js"></script>
+    <script>
+      try {
+        const referrer = sessionStorage.getItem('referrer');
+        sessionStorage.removeItem('referrer');
+        if (referrer) window.goatcounter = { referrer };
+      } catch {}
+    </script>
+    <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
+    <script src="/tips.js"></script>
+  </body>
+</html>

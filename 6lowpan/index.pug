@@ -191,6 +191,35 @@ mixin fragmentDrawing(down)
       text.title(x=round(a[0][0]) y="22")= t('1,000 bytes of data', '1000 bytes data', '1000 octets de données')
       text.title(x="0" y="296")= t('11 radio frames', '11 radioframes', '11 trames radio')
 
+-
+  // The IPv6 and UDP headers of that message, without the byte 41 that is not part of them
+  const squeezed = [message[1], message[2]].map(group => {
+    const fields = group.fields.filter(item => item.before.length && item.key !== 'mark ip');
+    return {
+      colour: group.colour,
+      fields: fields.map(item => ({ colour: group.colour, bytes: item.before, title: item.title, text: item.text })),
+      // What is sent as it was stands for itself; f0 replaces the length
+      pieces: group.fields.filter(item => item.after.length).map(item => ({
+        bytes: item.after,
+        title: item.title,
+        text: group === message[1] ? t('These 16 bits tell the receiver how to rebuild all 40 bytes of the header.', 'Deze 16 bits vertellen de ontvanger hoe hij alle 40 bytes van de header weer opbouwt.', 'Ces 16 bits disent au destinataire comment reconstruire les 40 octets de l’en-tête.') : item.text,
+        of: group === message[1] ? null : [fields.findIndex(other => other.key === (item.key === 'nhc' ? 'ulen' : item.key))],
+      })),
+    };
+  });
+
+-
+  // The sections, as [address, title]. The list of sections and the headings use this.
+  const sections = [
+    ['one-radio-frame-byte-by-byte', t('One radio frame, byte by byte', 'Eén radioframe, byte per byte', 'Une trame radio, octet par octet')],
+    ['the-same-message-twice', t('The same message, twice', 'Dezelfde boodschap, twee keer', 'Le même message, deux fois')],
+    ['two-bytes-instead-of-forty', t('Two bytes instead of forty', 'Twee bytes in plaats van veertig', 'Deux octets au lieu de quarante')],
+    ['when-a-packet-does-not-fit', t('When a packet does not fit', 'Als een pakket niet past', 'Quand un paquet ne tient pas')],
+    ['compress-it-yourself', t('Now compress it yourself', 'Comprimeer het nu zelf', 'À vous de compresser')],
+    ['try-it-yourself', t('Try it yourself', 'Probeer het zelf', 'Essayez vous-même')],
+    ['references', t('References', 'Referenties', 'Références')],
+  ];
+
 html(lang=page)
   +head(title, description, path, 'article', structuredData)
 
@@ -200,9 +229,11 @@ html(lang=page)
       .hero.wrap
         h1= t('6LoWPAN: IPv6 in tiny radio frames', '6LoWPAN: IPv6 in kleine radioframes', '6LoWPAN : IPv6 dans de petites trames radio')
         p.lead= t('IEEE 802.15.4 radios, for small wireless devices, usually send at most 127 bytes at a time. The IPv6 and UDP headers alone take 48 of them. For smoltcp, a TCP/IP stack in Rust, I wrote the code that brings those headers down to 9.', 'IEEE 802.15.4-radio’s, voor kleine draadloze toestellen, versturen gewoonlijk hoogstens 127 bytes per keer. De IPv6- en UDP-headers nemen er alleen al 48 in. Voor smoltcp, een TCP/IP-stack in Rust, schreef ik de code die deze headers terugbrengt tot 9.', 'Les radios IEEE 802.15.4, pour petits appareils sans fil, envoient en général au plus 127 octets à la fois. Les en-têtes IPv6 et UDP en prennent déjà 48. Pour smoltcp, une pile TCP/IP en Rust, j’ai écrit le code qui réduit ces en-têtes à 9 octets.')
+        +contents
+      +whereAmI
 
       section.wrap
-        h2= t('One radio frame, byte by byte', 'Eén radioframe, byte per byte', 'Une trame radio, octet par octet')
+        +heading('one-radio-frame-byte-by-byte')
         p= t('Both bars are one frame. Compression takes 40 bytes away from the headers, and the data gets them: 95 bytes instead of 55. Point at a part of a drawing, or tap it, to learn more.', 'Beide balken zijn één frame. Compressie haalt 40 bytes weg bij de headers, en die gaan naar de data: 95 bytes in plaats van 55. Wijs een deel van een tekening aan, of tik erop, voor meer uitleg.', 'Chaque barre est une trame. La compression retire 40 octets aux en-têtes, et les données les reçoivent : 95 octets au lieu de 55. Survolez ou touchez une partie d’un dessin pour en savoir plus.')
         +frameDrawing(false)
         +frameDrawing(true)
@@ -210,7 +241,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('The same message, twice', 'Dezelfde boodschap, twee keer', 'Le même message, deux fois')
+          +heading('the-same-message-twice')
           p
             | #{t('A sensor sends its neighbour the temperature:', 'Een sensor stuurt zijn buur de temperatuur:', 'Un capteur envoie la température à son voisin :')} #[span.code {"temp":21.5}].
             |
@@ -241,7 +272,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Two bytes instead of forty', 'Twee bytes in plaats van veertig', 'Deux octets au lieu de quarante')
+          +heading('two-bytes-instead-of-forty')
           p= t('Much of an IPv6 header is known before it arrives. The version is always 6. The length follows from the radio frame. Between neighbours, even the 16-byte addresses follow from the radio addresses.', 'Veel van een IPv6-header is al bekend voor hij aankomt. De versie is altijd 6. De lengte volgt uit het radioframe. Tussen buren volgen zelfs de adressen van 16 bytes uit de radioadressen.', 'Une grande partie d’un en-tête IPv6 est connue avant son arrivée. La version est toujours 6. La longueur se déduit de la trame radio. Entre voisins, même les adresses de 16 octets se déduisent des adresses radio.')
           p= t('So 6LoWPAN leaves all of that out, and sends 16 bits that tell the receiver how to rebuild it. These are the bits of 7e 33 from the message above.', '6LoWPAN laat dat dus allemaal weg, en stuurt 16 bits die de ontvanger vertellen hoe hij de header weer opbouwt. Dit zijn de bits van 7e 33 uit de boodschap hierboven.', '6LoWPAN omet donc tout cela et envoie 16 bits qui indiquent au destinataire comment reconstruire l’en-tête. Voici les bits de 7e 33 du message affiché plus haut.')
           .header-drawing.explained
@@ -257,7 +288,7 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('When a packet does not fit', 'Als een pakket niet past', 'Quand un paquet ne tient pas')
+          +heading('when-a-packet-does-not-fit')
           p= t('IPv6 expects every network to carry packets of 1,280 bytes. That is ten times more than one radio frame, so 6LoWPAN cuts them into fragments and the receiver joins them again. Here smoltcp sends 1,000 bytes of data in 11 frames.', 'IPv6 verwacht dat elk netwerk pakketten van 1280 bytes aankan. Dat is tien keer meer dan één radioframe, dus knipt 6LoWPAN ze in fragmenten en voegt de ontvanger ze weer samen. Hier verstuurt smoltcp 1000 bytes data in 11 frames.', 'IPv6 attend de chaque réseau qu’il transporte des paquets de 1280 octets. C’est dix fois plus qu’une trame radio : 6LoWPAN les découpe donc en fragments, que le destinataire rassemble. Ici, smoltcp envoie 1000 octets de données en 11 trames.')
           +fragmentDrawing(false)
           +fragmentDrawing(true)
@@ -269,14 +300,28 @@ html(lang=page)
 
       section.ruled
         .wrap
-          h2= t('Try it yourself', 'Probeer het zelf', 'Essayez vous-même')
+          +heading('compress-it-yourself')
+          p= t('These are the IPv6 and UDP headers of the message again, 48 bytes. Point at a field to see what 6LoWPAN does with it, and click to compress it.', 'Dit zijn opnieuw de IPv6- en UDP-headers van de boodschap, 48 bytes. Wijs een veld aan om te zien wat 6LoWPAN ermee doet, en klik om het te comprimeren.', 'Voici de nouveau les en-têtes IPv6 et UDP du message, 48 octets. Pointez un champ pour voir ce que 6LoWPAN en fait, et cliquez pour le compresser.')
+          +squeeze(squeezed)
+
+      section.ruled
+        .wrap
+          +heading('try-it-yourself')
           p= t('smoltcp comes with an example that runs 6LoWPAN on Linux, with simulated radios.', 'Bij smoltcp zit een voorbeeld dat 6LoWPAN op Linux draait, met gesimuleerde radio’s.', 'smoltcp contient un exemple qui fait tourner 6LoWPAN sous Linux, avec des radios simulées.')
           .actions
             a.button(href="https://github.com/smoltcp-rs/smoltcp/blob/main/examples/sixlowpan.rs")= t('Open the example', 'Open het voorbeeld', 'Ouvrir l’exemple')
             a(href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/wire/sixlowpan")= t('Read the 6LoWPAN code', 'Lees de 6LoWPAN-code', 'Lire le code 6LoWPAN')
-            +others('6lowpan')
 
       +references([4944, 6282, 8200, 768, 4291])
 
+      +respond
+
+      +next([
+        ['6lowpan-ghc', t('6LoWPAN leaves everything after the headers alone. GHC shortens that as well.', '6LoWPAN laat alles na de headers ongemoeid. GHC verkort ook dat.', '6LoWPAN laisse intact tout ce qui suit les en-têtes. GHC le raccourcit aussi.')],
+        ['schc', t('The same headers, in 2 bytes instead of 9.', 'Dezelfde headers, in 2 bytes in plaats van 9.', 'Les mêmes en-têtes, en 2 octets au lieu de 9.')],
+      ])
+
     +scripts
+    script(src="/sections.js")
+    script(src="/squeeze.js")
     script(src="/tips.js")

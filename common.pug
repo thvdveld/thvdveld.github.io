@@ -1,51 +1,12 @@
 //-
-  What every page shares. t('English', 'Dutch', 'French') picks the text.
+  What every page shares.
+include data.pug
+include cover.pug
+
 -
-  const languages = ['en', 'nl', 'fr'];
-  const page = languages.includes(locals.lang) ? locals.lang : 'en';
-  const t = (...texts) => texts[languages.indexOf(page)];
-
-  const site = 'https://thvdveld.be';
-  const home = lang => lang === 'en' ? '/' : `/${lang}/`;
-  // The pages that explain something: [address, title, subject, in a few words, date for search engines, in one sentence, colour].
-  // The menu, the blog on the home page and the articles themselves use this list.
-  const topics = [
-    ['6lowpan', t('How 6LoWPAN works', 'Hoe 6LoWPAN werkt', 'Comment fonctionne 6LoWPAN'), '6LoWPAN', t('IPv6 in tiny radio frames', 'IPv6 in kleine radioframes', 'IPv6 dans de petites trames radio'), '2026-12-28', t('48 bytes of headers become 9, so that more data fits in a radio frame of 127 bytes.', '48 bytes aan headers worden er 9, zodat er meer data in een radioframe van 127 bytes past.', '48 octets d’en-têtes deviennent 9, pour laisser plus de place aux données dans une trame radio de 127 octets.'), 'yellow'],
-    ['6lowpan-ghc', t('How 6LoWPAN-GHC works', 'Hoe 6LoWPAN-GHC werkt', 'Comment fonctionne 6LoWPAN-GHC'), '6LoWPAN-GHC', t('Shorter packets of any kind', 'Kortere pakketten van elke soort', 'Raccourcir tous les paquets'), '2026-12-28', t('It also shortens what 6LoWPAN leaves alone. I measured when that saves energy.', 'Het verkort ook wat 6LoWPAN ongemoeid laat. Ik heb gemeten wanneer dat energie bespaart.', 'Il raccourcit aussi ce que 6LoWPAN laisse intact. J’ai mesuré quand cela économise de l’énergie.'), 'orange'],
-    ['faster-ghc', t('Optimizing a 6LoWPAN-GHC compressor', 'Een 6LoWPAN-GHC-compressor optimaliseren', 'Optimiser un compresseur 6LoWPAN-GHC'), t('Optimizing GHC', 'GHC optimaliseren', 'Optimiser GHC'), t('From brute force to a hash table', 'Van brute force tot hashtabel', 'De la force brute à la table de hachage'), '2026-12-28', t('Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.', 'Vier wijzigingen aan een zoeklus in Rust brengen één pakket van 104.587 cycli naar 11.589.', 'Quatre changements à une boucle de recherche en Rust font passer un paquet de 104\u00a0587 cycles à 11\u00a0589.'), 'green'],
-    ['rpl', t('How RPL works', 'Hoe RPL werkt', 'Comment fonctionne RPL'), 'RPL', t('Finding the way between small radios', 'De weg vinden tussen kleine radio’s', 'Trouver son chemin entre petites radios'), '2026-12-28', t('How every small radio finds out which neighbour should pass on its packets.', 'Hoe elke kleine radio ontdekt welke buur haar pakketten moet doorgeven.', 'Comment chaque petite radio découvre quelle voisine doit transmettre ses paquets.'), 'pink'],
-  ];
-  const aboutMe = lang => `${home(lang)}about/`;
-  const me = { '@id': `${site}/#person` };
-  const profiles = [
-    ['GitHub', 'https://github.com/thvdveld'],
-    ['GitLab', 'https://gitlab.com/thvdveld'],
-    ['LinkedIn', 'https://linkedin.com/in/thvdveld/'],
-    ['Google Scholar', 'https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl'],
-    ['ResearchGate', 'https://www.researchgate.net/profile/Thibaut-Vandervelden-2'],
-  ];
-
-  // Structured data for search engines. Only facts that are also on the site.
-  const university = { '@type': 'CollegeOrUniversity', name: 'Vrije Universiteit Brussel', url: 'https://www.vub.be/' };
-  const person = {
-    '@type': 'Person',
-    '@id': me['@id'],
-    name: 'Thibaut Vandervelden',
-    givenName: 'Thibaut',
-    familyName: 'Vandervelden',
-    url: `${site}/`,
-    jobTitle: t('Embedded software engineer', 'Embedded software engineer', 'Ingénieur logiciel embarqué'),
-    worksFor: { '@type': 'Organization', name: 'ScioTeq', url: 'https://www.scioteq.com/' },
-    alumniOf: university,
-    hasCredential: {
-      '@type': 'EducationalOccupationalCredential',
-      name: t('PhD in Engineering Sciences', 'Doctoraat in de Ingenieurswetenschappen', 'Doctorat en Sciences de l’Ingénieur'),
-      recognizedBy: university,
-    },
-    knowsAbout: ['Embedded systems', 'Rust', 'Network protocols', 'TCP/IP', '6LoWPAN', 'IEEE 802.15.4', 'Cryptography'],
-    knowsLanguage: ['nl', 'fr', 'en'],
-    sameAs: profiles.map(([, url]) => url),
-  };
+  // The article at an address, and the picture that shows when somebody shares it (made by social.sh)
+  const topicOf = path => topics.find(topic => path(page).endsWith(`/${topic[0]}/`));
+  const socialImage = path => topicOf(path) ? `/assets/social/${topicOf(path)[0]}-${page}.png` : '/assets/social.png';
 
 doctype html
 
@@ -58,7 +19,7 @@ mixin head(title, description, path, type, data)
     meta(charset="UTF-8")
     title= title
     meta(name="viewport" content="width=device-width, initial-scale=1.0")
-    meta(name="theme-color" content="#ffffff")
+    meta(name="theme-color" content="#14171f")
     meta(name="description" content=description)
     link(rel="icon" href="/favicon.ico" sizes="48x48")
     link(rel="icon" href="/favicon.svg" type="image/svg+xml")
@@ -67,16 +28,17 @@ mixin head(title, description, path, type, data)
     each lang in languages
       link(rel="alternate" hreflang=lang href=site + path(lang))
     link(rel="alternate" hreflang="x-default" href=site + path('en'))
+    link(rel="alternate" type="application/rss+xml" title="thvdveld.be" href=home(page) + 'feed.xml')
     meta(property="og:type" content=type)
     meta(property="og:site_name" content="thvdveld.be")
     meta(property="og:title" content=title)
     meta(property="og:description" content=description)
     meta(property="og:url" content=site + path(page))
     meta(property="og:locale" content=t('en_GB', 'nl_BE', 'fr_BE'))
-    meta(property="og:image" content=site + "/assets/social.png")
+    meta(property="og:image" content=site + socialImage(path))
     meta(property="og:image:width" content="1200")
     meta(property="og:image:height" content="630")
-    meta(property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be")
+    meta(property="og:image:alt" content=topicOf(path) ? topicOf(path)[1] : "Thibaut Vandervelden, thvdveld.be")
     meta(name="twitter:card" content="summary_large_image")
     script(type="application/ld+json")!= JSON.stringify(data).replace(/</g, '\u003c')
     link(rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin)
@@ -100,17 +62,8 @@ mixin header(path, at)
     else
       span thvdveld.be
     nav
-      //- Opens without a script; script.js closes it again
-      details.menu
-        summary
-          = 'Blog'
-          svg(viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"): path(d="M5 9l7 7 7-7")
-        ul
-          each topic in topics
-            - const address = `${home(page)}${topic[0]}/`;
-            li: a(href=address aria-current=path(page) === address && 'page')
-              b= topic[2]
-              span= topic[3]
+      //- On an article, 'true' says that it belongs to the blog
+      a(href=at + '#blog' aria-current=topicOf(path) && 'true') Blog
       a(href=aboutMe(page) aria-current=path(page) === aboutMe(page) && 'page')= t('About me', 'Over mij', 'À propos')
       a(href=(path(page) === aboutMe(page) ? '' : at) + "#contact") Contact
     .controls

@@ -1,0 +1,49 @@
+//-
+  The facts that every page, the feed and the sharing pictures share. t('English', 'Dutch', 'French') picks the text.
+-
+  const languages = ['en', 'nl', 'fr'];
+  const page = languages.includes(locals.lang) ? locals.lang : 'en';
+  const t = (...texts) => texts[languages.indexOf(page)];
+
+  const site = 'https://thvdveld.be';
+  const home = lang => lang === 'en' ? '/' : `/${lang}/`;
+  // The pages that explain something: [address, title, subject, in a few words, date for search engines, in one sentence, colour].
+  // The blog on the home page and the articles themselves use this list.
+  const topics = [
+    ['6lowpan', t('How 6LoWPAN works', 'Hoe 6LoWPAN werkt', 'Comment fonctionne 6LoWPAN'), '6LoWPAN', t('IPv6 in tiny radio frames', 'IPv6 in kleine radioframes', 'IPv6 dans de petites trames radio'), '2026-12-28', t('48 bytes of headers become 9, so that more data fits in a radio frame of 127 bytes.', '48 bytes aan headers worden er 9, zodat er meer data in een radioframe van 127 bytes past.', '48 octets d’en-têtes deviennent 9, pour laisser plus de place aux données dans une trame radio de 127 octets.'), 'yellow'],
+    ['6lowpan-ghc', t('How 6LoWPAN-GHC works', 'Hoe 6LoWPAN-GHC werkt', 'Comment fonctionne 6LoWPAN-GHC'), '6LoWPAN-GHC', t('Shorter packets of any kind', 'Kortere pakketten van elke soort', 'Raccourcir tous les paquets'), '2026-12-28', t('It also shortens what 6LoWPAN leaves alone. I measured when that saves energy.', 'Het verkort ook wat 6LoWPAN ongemoeid laat. Ik heb gemeten wanneer dat energie bespaart.', 'Il raccourcit aussi ce que 6LoWPAN laisse intact. J’ai mesuré quand cela économise de l’énergie.'), 'orange'],
+    ['faster-ghc', t('Optimizing a 6LoWPAN-GHC compressor', 'Een 6LoWPAN-GHC-compressor optimaliseren', 'Optimiser un compresseur 6LoWPAN-GHC'), t('Optimizing GHC', 'GHC optimaliseren', 'Optimiser GHC'), t('From brute force to a hash table', 'Van brute force tot hashtabel', 'De la force brute à la table de hachage'), '2026-12-28', t('Four changes to a search loop in Rust bring one packet from 104,587 cycles to 11,589.', 'Vier wijzigingen aan een zoeklus in Rust brengen één pakket van 104.587 cycli naar 11.589.', 'Quatre changements à une boucle de recherche en Rust font passer un paquet de 104\u00a0587 cycles à 11\u00a0589.'), 'green'],
+    ['schc', t('How SCHC works on IEEE 802.15.4', 'Hoe SCHC werkt op IEEE 802.15.4', 'Comment fonctionne SCHC sur IEEE 802.15.4'), 'SCHC', t('Headers that both sides already know', 'Headers die beide kanten al kennen', 'Des en-têtes déjà connus des deux côtés'), '2026-12-28', t('48 bytes of headers become 2, but both sides have to store the same rules.', '48 bytes aan headers worden er 2, maar beide kanten moeten dezelfde regels bewaren.', '48 octets d’en-têtes deviennent 2, mais les deux côtés doivent garder les mêmes règles.'), 'blue'],
+    ['rpl', t('How RPL works', 'Hoe RPL werkt', 'Comment fonctionne RPL'), 'RPL', t('Finding the way between small radios', 'De weg vinden tussen kleine radio’s', 'Trouver son chemin entre petites radios'), '2026-12-28', t('How every small radio finds out which neighbour should pass on its packets.', 'Hoe elke kleine radio ontdekt welke buur haar pakketten moet doorgeven.', 'Comment chaque petite radio découvre quelle voisine doit transmettre ses paquets.'), 'pink'],
+  ];
+  const aboutMe = lang => `${home(lang)}about/`;
+  const me = { '@id': `${site}/#person` };
+  const profiles = [
+    ['GitHub', 'https://github.com/thvdveld'],
+    ['GitLab', 'https://gitlab.com/thvdveld'],
+    ['LinkedIn', 'https://linkedin.com/in/thvdveld/'],
+    ['Google Scholar', 'https://scholar.google.com/citations?user=Bxk7mo4AAAAJ&hl=nl'],
+    ['ResearchGate', 'https://www.researchgate.net/profile/Thibaut-Vandervelden-2'],
+  ];
+
+  // Structured data for search engines. Only facts that are also on the site.
+  const university = { '@type': 'CollegeOrUniversity', name: 'Vrije Universiteit Brussel', url: 'https://www.vub.be/' };
+  const person = {
+    '@type': 'Person',
+    '@id': me['@id'],
+    name: 'Thibaut Vandervelden',
+    givenName: 'Thibaut',
+    familyName: 'Vandervelden',
+    url: `${site}/`,
+    jobTitle: t('Embedded software engineer', 'Embedded software engineer', 'Ingénieur logiciel embarqué'),
+    worksFor: { '@type': 'Organization', name: 'ScioTeq', url: 'https://www.scioteq.com/' },
+    alumniOf: university,
+    hasCredential: {
+      '@type': 'EducationalOccupationalCredential',
+      name: t('PhD in Engineering Sciences', 'Doctoraat in de Ingenieurswetenschappen', 'Doctorat en Sciences de l’Ingénieur'),
+      recognizedBy: university,
+    },
+    knowsAbout: ['Embedded systems', 'Rust', 'Network protocols', 'TCP/IP', '6LoWPAN', 'IEEE 802.15.4', 'Cryptography'],
+    knowsLanguage: ['nl', 'fr', 'en'],
+    sameAs: profiles.map(([, url]) => url),
+  };

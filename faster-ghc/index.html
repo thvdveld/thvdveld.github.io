@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Optimizing a 6LoWPAN-GHC compressor in Rust</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="Finding repeated bytes without looking everywhere: how a Rust compressor for small radios went from 104,587 to 11,589 cycles, step by step.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/faster-ghc/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/faster-ghc/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/faster-ghc/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="Optimizing a 6LoWPAN-GHC compressor in Rust">
     <meta property="og:description" content="Finding repeated bytes without looking everywhere: how a Rust compressor for small radios went from 104,587 to 11,589 cycles, step by step.">
     <meta property="og:url" content="https://thvdveld.be/faster-ghc/">
     <meta property="og:locale" content="en_GB">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/faster-ghc-en.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="Optimizing a 6LoWPAN-GHC compressor">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/faster-ghc/#article","url":"https://thvdveld.be/faster-ghc/","headline":"Optimizing a 6LoWPAN-GHC compressor in Rust","description":"Finding repeated bytes without looking everywhere: how a Rust compressor for small radios went from 104,587 to 11,589 cycles, step by step.","inLanguage":"en","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","LZ77","Rust","Cortex-M4"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/faster-ghc/#article","url":"https://thvdveld.be/faster-ghc/","headline":"Optimizing a 6LoWPAN-GHC compressor in Rust","description":"Finding repeated bytes without looking everywhere: how a Rust compressor for small radios went from 104,587 to 11,589 cycles, step by step.","inLanguage":"en","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/faster-ghc-en.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["6LoWPAN-GHC","RFC 7400","LZ77","Rust","Cortex-M4"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/6lowpan/"><b>6LoWPAN</b><span>IPv6 in tiny radio frames</span></a></li>
-            <li><a href="/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Shorter packets of any kind</span></a></li>
-            <li><a href="/faster-ghc/" aria-current="page"><b>Optimizing GHC</b><span>From brute force to a hash table</span></a></li>
-            <li><a href="/rpl/"><b>RPL</b><span>Finding the way between small radios</span></a></li>
-          </ul>
-        </details><a href="/about/">About me</a><a href="/#contact">Contact</a>
-      </nav>
+      <nav><a href="/#blog" aria-current="true">Blog</a><a href="/about/">About me</a><a href="/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Language"><a href="/nl/faster-ghc/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/faster-ghc/" hreflang="en" lang="en" aria-label="EN, English" aria-current="page">EN</a><a href="/fr/faster-ghc/" hreflang="fr" lang="fr" aria-label="FR, Français">FR</a></div>
         <button class="theme" type="button" aria-label="Dark version">
@@ -71,9 +58,55 @@
       <section class="hero wrap">
         <h1>Optimizing a 6LoWPAN-GHC compressor</h1>
         <p class="lead">GHC shortens packets by pointing back to bytes the receiver already has. Finding those bytes took my first compressor 104,587 cycles for one packet of 92 bytes. The current one needs 11,589 and produces output of the same size.</p>
+        <p class="minutes" data-words="{n} minutes to read"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">In this article</p>
+          <ol>
+            <li><a href="#where-was-the-time-going">Where was the time going?</a></li>
+            <li><a href="#one-search-up-close">One search, up close</a></li>
+            <li><a href="#idea-1-search-for-pairs-of-bytes">Idea 1: search for pairs of bytes</a></li>
+            <li><a href="#idea-2-stop-when-nothing-can-be-better">Idea 2: stop when nothing can be better</a></li>
+            <li><a href="#idea-3-compare-four-bytes-at-a-time">Idea 3: compare four bytes at a time</a></li>
+            <li><a href="#idea-4-keep-a-hash-table-of-pairs">Idea 4: keep a hash table of pairs</a></li>
+            <li><a href="#the-first-version-had-a-bug">The first version had a bug</a></li>
+            <li><a href="#what-it-gained-and-what-it-costs">What it gained, and what it costs</a></li>
+            <li><a href="#beyond-ghc">Beyond GHC</a></li>
+            <li><a href="#references">References</a></li>
+          </ol>
+        </nav>
+      </section>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">In this article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#where-was-the-time-going">Where was the time going?</a></li>
+            <li><a href="#one-search-up-close">One search, up close</a></li>
+            <li><a href="#idea-1-search-for-pairs-of-bytes">Idea 1: search for pairs of bytes</a></li>
+            <li><a href="#idea-2-stop-when-nothing-can-be-better">Idea 2: stop when nothing can be better</a></li>
+            <li><a href="#idea-3-compare-four-bytes-at-a-time">Idea 3: compare four bytes at a time</a></li>
+            <li><a href="#idea-4-keep-a-hash-table-of-pairs">Idea 4: keep a hash table of pairs</a></li>
+            <li><a href="#the-first-version-had-a-bug">The first version had a bug</a></li>
+            <li><a href="#what-it-gained-and-what-it-costs">What it gained, and what it costs</a></li>
+            <li><a href="#beyond-ghc">Beyond GHC</a></li>
+            <li><a href="#references">References</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="{n} min left"></p><i class="read" aria-hidden="true"></i>
+      </div>
+      <section class="wrap summary">
+        <h2>In short</h2>
+        <ul>
+          <li>Four changes to the search bring one packet from 104,587 cycles to 11,589, nine times fewer. The output stays the same size.</li>
+          <li>The price is memory: 1,016 bytes of stack instead of 128, and about 4.3 kB more flash.</li>
+          <li>I counted the cycles in an emulator of the Cortex-M4, not on real hardware.</li>
+        </ul>
       </section>
       <section class="wrap">
-        <h2>Where was the time going?</h2>
+        <h2 id="where-was-the-time-going">Where was the time going?</h2>
         <p><a href="/6lowpan-ghc/">Generic Header Compression</a>
 replaces bytes that occurred before with a back-reference: a distance and a length, for example 16 bytes from 48 bytes back. That reference takes one or two bytes, sometimes a few more.
         </p>
@@ -137,7 +170,7 @@ replaces bytes that occurred before with a back-reference: a distance and a leng
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>One search, up close</h2>
+          <h2 id="one-search-up-close">One search, up close</h2>
           <p>The packet is a DIO from
             <a href="https://www.rfc-editor.org/rfc/rfc7400">RFC 7400</a>. Say the compressor has handled the first 60 bytes. These 16 come next, an IPv6 address:
           </p>
@@ -147,7 +180,7 @@ replaces bytes that occurred before with a back-reference: a distance and a leng
             </div>
           </div>
           <p>It may refer to those 60 bytes, and to a dictionary of 48 bytes that both sides know: the two addresses from the IPv6 header, and 16 bytes fixed by the RFC. That gives 108 possible starting points.</p>
-          <div class="player" data-last="3">
+          <div class="player" data-last="3" data-search="[&quot;Nothing the same from here.&quot;,&quot;1 byte is the same from here.&quot;,&quot;{n} bytes are the same from here.&quot;,&quot;Longest so far: {n}.&quot;]">
             <ol class="captions" aria-live="polite">
               <li data-show="0"><b>108 places</b> 
 The first version compares from every one of them.
@@ -189,12 +222,13 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
               <div class="bytes"><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">ff</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i><i class="source blue" data-hot="0">00</i>
               </div>
             </div>
+            <p class="told" aria-live="polite">Or search yourself: point at a byte, or tap it, to compare from there.</p>
           </div>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idea 1: search for pairs of bytes</h2>
+          <h2 id="idea-1-search-for-pairs-of-bytes">Idea 1: search for pairs of bytes</h2>
           <div class="idea">
             <div>
               <p>A single byte is a poor search key, and <code class="byte">00</code> is the worst one: in the example here, 42 of the 82 earlier bytes are <code class="byte">00</code>. A pair of bytes occurs far less often, so fewer candidates are left to compare.</p>
@@ -228,7 +262,7 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idea 2: stop when nothing can be better</h2>
+          <h2 id="idea-2-stop-when-nothing-can-be-better">Idea 2: stop when nothing can be better</h2>
           <div class="idea">
             <div>
               <p>The first version always scans the whole history, even after a perfect match. The new one searches backwards, from the closest byte to the furthest. A match further away never has a shorter code, so it has to be longer to win.</p>
@@ -260,7 +294,7 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idea 3: compare four bytes at a time</h2>
+          <h2 id="idea-3-compare-four-bytes-at-a-time">Idea 3: compare four bytes at a time</h2>
           <div class="idea">
             <div>
               <p>A Cortex-M4 has 32-bit registers, and comparing two of them takes the same time whether they hold one byte or four.</p>
@@ -318,7 +352,7 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Idea 4: keep a hash table of pairs</h2>
+          <h2 id="idea-4-keep-a-hash-table-of-pairs">Idea 4: keep a hash table of pairs</h2>
           <div class="idea">
             <div>
               <p>So far the search still reads through the history, only faster. The compressor can also record where each pair occurred while it works, and look the positions up.</p>
@@ -530,7 +564,7 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>The first version had a bug</h2>
+          <h2 id="the-first-version-had-a-bug">The first version had a bug</h2>
           <p>During the rewrite I found that the first version could write packets that decompress to the wrong data. A match of 18 bytes is enough:</p>
           <pre class="source-code" tabindex="0" lang="en"><code><span class="keyword">let</span> na = (<span class="number">18</span> - <span class="number">2</span>) / <span class="number">8</span>;           <span class="comment">// 2, but the format has one bit for it</span>
 <span class="keyword">let</span> code = <span class="number">0b1010_0000</span> | na &lt;&lt; <span class="number">4</span>; <span class="comment">// 2 &lt;&lt; 4 = 0b0010_0000: already set!</span></code></pre>
@@ -540,7 +574,7 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>What it gained, and what it costs</h2>
+          <h2 id="what-it-gained-and-what-it-costs">What it gained, and what it costs</h2>
           <p>The version in the paper, next to the one with the hash table:</p>
           <dl class="gains">
             <div>
@@ -1015,21 +1049,137 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Beyond GHC</h2>
+          <h2 id="beyond-ghc">Beyond GHC</h2>
           <p>GHC is a small member of the LZ77 family, which also includes the compression in zip files. Those compressors use the same kind of hash table with linked lists, with far more memory to spend on it.</p>
-          <div class="actions"><a class="button" href="/6lowpan-ghc/">How much energy this saves</a><a href="/6lowpan/">How 6LoWPAN works</a><a href="/6lowpan-ghc/">How 6LoWPAN-GHC works</a><a href="/rpl/">How RPL works</a>
-          </div>
+          <div class="actions"><a class="button" href="/6lowpan-ghc/">How much energy this saves</a></div>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap split">
-          <h2>References</h2>
+          <h2 id="references">References</h2>
           <ol class="references">
             <li><a href="https://doi.org/10.3390/s24010073" lang="en">Evaluation of 6LoWPAN Generic Header Compression in the Context of a RPL Network</a><span>T. Vandervelden, D. Deac, R. Van Glabbeek, R. De Smet, A. Braeken, K. Steenhaut. Sensors, 2024</span>
             </li>
             <li><a href="https://www.rfc-editor.org/rfc/rfc7400" lang="en">6LoWPAN-GHC: Generic Header Compression for IPv6 over Low-Power Wireless Personal Area Networks (6LoWPANs)</a><span>RFC 7400, 2014</span>
             </li>
           </ol>
+        </div>
+      </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Found a mistake?</h2>
+          <p>Corrections, questions and other opinions are welcome.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Optimizing%20a%206LoWPAN-GHC%20compressor" data-goatcounter-click="email-article">Email me</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Optimizing%20a%206LoWPAN-GHC%20compressor">Open an issue on GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>Read next</h2><a href="/#blog">All articles</a>
+          </div>
+          <ul class="posts">
+            <li class="orange">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="long" style="--i:0;--x:186px;--y:0px" x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:1;--x:159px;--y:0px" x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:2;--x:159px;--y:0px" x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:3;--x:132px;--y:0px" x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:4;--x:132px;--y:0px" x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:5;--x:240px;--y:-15px" x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:6;--x:240px;--y:-15px" x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:7;--x:213px;--y:-15px" x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:8;--x:213px;--y:-15px" x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:9;--x:186px;--y:-15px" x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:10;--x:186px;--y:-15px" x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:11;--x:159px;--y:-15px" x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:12;--x:159px;--y:-15px" x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:13;--x:159px;--y:-15px" x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:14;--x:132px;--y:-15px" x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:15;--x:267px;--y:-30px" x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:16;--x:240px;--y:-30px" x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:17;--x:240px;--y:-30px" x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:18;--x:213px;--y:-30px" x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:19;--x:78px;--y:-15px" x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:20;--x:186px;--y:-30px" x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:21;--x:186px;--y:-30px" x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:22;--x:159px;--y:-30px" x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:23;--x:159px;--y:-30px" x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:24;--x:132px;--y:-30px" x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:25;--x:267px;--y:-45px" x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:26;--x:267px;--y:-45px" x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:27;--x:240px;--y:-45px" x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:28;--x:105px;--y:-30px" x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:29;--x:78px;--y:-30px" x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:30;--x:213px;--y:-45px" x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:31;--x:186px;--y:-45px" x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:32;--x:186px;--y:-45px" x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:33;--x:159px;--y:-45px" x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:34;--x:159px;--y:-45px" x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:35;--x:267px;--y:-60px" x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:36;--x:267px;--y:-60px" x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:37;--x:240px;--y:-60px" x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:38;--x:105px;--y:-45px" x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:39;--x:105px;--y:-45px" x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:40;--x:213px;--y:-60px" x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:41;--x:213px;--y:-60px" x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:42;--x:186px;--y:-60px" x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:43;--x:186px;--y:-60px" x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:44;--x:159px;--y:-60px" x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:45;--x:294px;--y:-75px" x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:46;--x:267px;--y:-75px" x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:47;--x:132px;--y:-60px" x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:48;--x:105px;--y:-60px" x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:49;--x:105px;--y:-60px" x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="76" width="24" height="12" rx="2"></rect>
+                <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
+              </svg>
+              <h3><a href="/6lowpan-ghc/">How 6LoWPAN-GHC works</a></h3>
+              <p>What GHC does with a packet, step by step, and when it saves energy.</p>
+            </li>
+            <li class="pink">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <path d="M160 24L70 78M160 24V78M160 24L250 78M70 78L30 130M160 78L120 130M160 78L200 130M250 78L290 130"></path>
+                <circle cx="160" cy="24" r="17"></circle>
+                <circle class="light" cx="70" cy="78" r="13"></circle>
+                <circle class="light" cx="160" cy="78" r="13"></circle>
+                <circle class="light" cx="250" cy="78" r="13"></circle>
+                <circle class="light" cx="30" cy="130" r="13"></circle>
+                <circle class="light" cx="120" cy="130" r="13"></circle>
+                <circle class="light" cx="200" cy="130" r="13"></circle>
+                <circle class="light" cx="290" cy="130" r="13"></circle>
+                <circle class="sent" cx="290" cy="130" r="7"></circle>
+              </svg>
+              <h3><a href="/rpl/">How RPL works</a></h3>
+              <p>The packet in this article is a DIO. This is why radios keep sending them.</p>
+            </li>
+          </ul>
         </div>
       </section>
     </main>
@@ -1042,6 +1192,8 @@ The remaining bytes are only compared here. All 16 match, and two bytes of code 
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
+    <script src="/squeeze.js"></script>
     <script src="/tips.js"></script>
     <script src="/steps.js"></script>
   </body>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>RPL en Rust : des routes pour petites radios, dans smoltcp</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#14171f">
     <meta name="description" content="Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,18 +14,19 @@
     <link rel="alternate" hreflang="nl" href="https://thvdveld.be/nl/rpl/">
     <link rel="alternate" hreflang="fr" href="https://thvdveld.be/fr/rpl/">
     <link rel="alternate" hreflang="x-default" href="https://thvdveld.be/rpl/">
+    <link rel="alternate" type="application/rss+xml" title="thvdveld.be" href="/fr/feed.xml">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="thvdveld.be">
     <meta property="og:title" content="RPL en Rust : des routes pour petites radios, dans smoltcp">
     <meta property="og:description" content="Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.">
     <meta property="og:url" content="https://thvdveld.be/fr/rpl/">
     <meta property="og:locale" content="fr_BE">
-    <meta property="og:image" content="https://thvdveld.be/assets/social.png">
+    <meta property="og:image" content="https://thvdveld.be/assets/social/rpl-fr.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Thibaut Vandervelden, thvdveld.be">
+    <meta property="og:image:alt" content="Comment fonctionne RPL">
     <meta name="twitter:card" content="summary_large_image">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/rpl/#article","url":"https://thvdveld.be/fr/rpl/","headline":"RPL en Rust : des routes pour petites radios, dans smoltcp","description":"Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["RPL","RFC 6550","IPv6","smoltcp","Rust"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://thvdveld.be/fr/rpl/#article","url":"https://thvdveld.be/fr/rpl/","headline":"RPL en Rust : des routes pour petites radios, dans smoltcp","description":"Comment le protocole de routage RPL (RFC 6550) construit un arbre de petites radios et y trouve des routes, et ce que j’ai réalisé dans smoltcp.","inLanguage":"fr","datePublished":"2026-12-28","image":"https://thvdveld.be/assets/social/rpl-fr.png","author":{"@type":"Person","@id":"https://thvdveld.be/#person","name":"Thibaut Vandervelden","url":"https://thvdveld.be/"},"about":["RPL","RFC 6550","IPv6","smoltcp","Rust"]}</script>
     <link rel="preload" href="/assets/fonts/roboto-condensed.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles.css">
     <script>
@@ -41,21 +42,7 @@
   </head>
   <body>
     <header class="wrap"><a class="home" href="/fr/">thvdveld.be</a>
-      <nav>
-        <details class="menu">
-          <summary>Blog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9l7 7 7-7"></path>
-            </svg>
-          </summary>
-          <ul>
-            <li><a href="/fr/6lowpan/"><b>6LoWPAN</b><span>IPv6 dans de petites trames radio</span></a></li>
-            <li><a href="/fr/6lowpan-ghc/"><b>6LoWPAN-GHC</b><span>Raccourcir tous les paquets</span></a></li>
-            <li><a href="/fr/faster-ghc/"><b>Optimiser GHC</b><span>De la force brute à la table de hachage</span></a></li>
-            <li><a href="/fr/rpl/" aria-current="page"><b>RPL</b><span>Trouver son chemin entre petites radios</span></a></li>
-          </ul>
-        </details><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a>
-      </nav>
+      <nav><a href="/fr/#blog" aria-current="true">Blog</a><a href="/fr/about/">À propos</a><a href="/fr/#contact">Contact</a></nav>
       <div class="controls">
         <div class="languages" role="group" aria-label="Langue"><a href="/nl/rpl/" hreflang="nl" lang="nl" aria-label="NL, Nederlands">NL</a><a href="/rpl/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="/fr/rpl/" hreflang="fr" lang="fr" aria-label="FR, Français" aria-current="page">FR</a></div>
         <button class="theme" type="button" aria-label="Version sombre">
@@ -71,9 +58,39 @@
       <section class="hero wrap">
         <h1>RPL : trouver son chemin entre petites radios</h1>
         <p class="lead">Une petite radio n’atteint que les radios autour d’elle. Pour aller plus loin, un paquet passe de l’une à l’autre. RPL, un protocole de routage, décide qui le passe à qui. J’en ai écrit une implémentation en Rust, pour la pile TCP/IP smoltcp.</p>
+        <p class="minutes" data-words="{n} minutes de lecture"></p>
+        <nav class="contents" aria-labelledby="contents-title">
+          <p id="contents-title">Dans cet article</p>
+          <ol>
+            <li><a href="#which-neighbour-is-closer">Quelle voisine est plus proche ?</a></li>
+            <li><a href="#and-the-way-back-down">Et pour redescendre ?</a></li>
+            <li><a href="#what-they-say-to-each-other">Ce qu’elles se disent</a></li>
+            <li><a href="#how-often-should-they-speak">À quelle fréquence parler ?</a></li>
+            <li><a href="#what-i-added-to-smoltcp">Ce que j’ai ajouté à smoltcp</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </nav>
       </section>
+      <div class="where">
+        <details>
+          <summary><span class="count" aria-hidden="true"></span><span class="now">Dans cet article</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7"></path>
+            </svg>
+          </summary>
+          <ol>
+            <li><a href="#which-neighbour-is-closer">Quelle voisine est plus proche ?</a></li>
+            <li><a href="#and-the-way-back-down">Et pour redescendre ?</a></li>
+            <li><a href="#what-they-say-to-each-other">Ce qu’elles se disent</a></li>
+            <li><a href="#how-often-should-they-speak">À quelle fréquence parler ?</a></li>
+            <li><a href="#what-i-added-to-smoltcp">Ce que j’ai ajouté à smoltcp</a></li>
+            <li><a href="#references">Références</a></li>
+          </ol>
+        </details>
+        <p class="left" data-words="encore {n} min"></p><i class="read" aria-hidden="true"></i>
+      </div>
       <section class="wrap">
-        <h2>Quelle voisine est plus proche ?</h2>
+        <h2 id="which-neighbour-is-closer">Quelle voisine est plus proche ?</h2>
         <div class="player growing" data-last="4">
           <div>
             <p>Imaginez des capteurs dans tout un bâtiment. Une radio, la racine, est reliée à internet, et les autres veulent lui envoyer leurs mesures. La plupart sont trop loin.</p>
@@ -466,9 +483,9 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Et pour redescendre ?</h2>
+          <h2 id="and-the-way-back-down">Et pour redescendre ?</h2>
           <p>Monter est facile : toujours vers le parent. Mais supposons que A soit un interrupteur et B une lampe. Un parent a beaucoup de radios en dessous de lui : laquelle mène à B ? Quelqu’un doit le retenir. Il y a trois choix, et le réseau en utilise un.</p>
-          <div class="choose" hidden><span>Touchez une radio pour déplacer</span>
+          <div class="choose" hidden><span>Pointez ou touchez une radio pour déplacer</span>
             <button class="pink" type="button" value="a" aria-pressed="false">A</button>
             <button class="orange" type="button" value="b" aria-pressed="true">B</button>
           </div>
@@ -712,7 +729,7 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
       <section class="ruled">
         <div class="wrap split">
           <div>
-            <h2>Ce qu’elles se disent</h2>
+            <h2 id="what-they-say-to-each-other">Ce qu’elles se disent</h2>
             <p>Tout ce qui précède se fait avec quatre types de messages. Voici leurs noms dans RPL.</p>
             <p class="note"><a href="/fr/6lowpan-ghc/">Comment nous avons réduit ces messages</a></p>
           </div>
@@ -785,7 +802,7 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>À quelle fréquence parler ?</h2>
+          <h2 id="how-often-should-they-speak">À quelle fréquence parler ?</h2>
           <p>Une radio doit répéter son DIO de temps en temps, car des radios arrivent et disparaissent. Si elle le répète souvent, la batterie se vide. Si elle le répète rarement, les autres mettent longtemps à remarquer un changement.</p>
           <p>La pause double donc chaque fois, tant que rien ne se passe. Dès que quelque chose change, les pauses redeviennent courtes. Cela s’appelle Trickle.</p>
           <div class="clock">
@@ -821,20 +838,19 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
       </section>
       <section class="ruled">
         <div class="wrap">
-          <h2>Ce que j’ai ajouté à smoltcp</h2>
+          <h2 id="what-i-added-to-smoltcp">Ce que j’ai ajouté à smoltcp</h2>
           <p>Les éléments de base de RPL font partie de smoltcp. La partie qui en fait un réseau complet, pas encore : elle se trouve dans une pull request à l’état de brouillon, toujours ouverte. Elle contient les trois façons de router des dessins ci-dessus, et une de plus avec multicast. Ses tests tournent sur des réseaux simulés.</p>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap">
           <h2>En savoir plus</h2>
-          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/pull/869">Ouvrir la pull request</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/iface/rpl">Lire le code RPL de smoltcp</a><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a><a href="/fr/faster-ghc/">Optimiser un compresseur 6LoWPAN-GHC</a>
-          </div>
+          <div class="actions"><a class="button" href="https://github.com/smoltcp-rs/smoltcp/pull/869">Ouvrir la pull request</a><a href="https://github.com/smoltcp-rs/smoltcp/tree/main/src/iface/rpl">Lire le code RPL de smoltcp</a></div>
         </div>
       </section>
       <section class="ruled">
         <div class="wrap split">
-          <h2>Références</h2>
+          <h2 id="references">Références</h2>
           <ol class="references">
             <li><a href="https://www.rfc-editor.org/rfc/rfc6550" lang="en">RPL: IPv6 Routing Protocol for Low-Power and Lossy Networks</a><span>RFC 6550, 2012</span>
             </li>
@@ -847,6 +863,121 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
           </ol>
         </div>
       </section>
+      <section class="ruled">
+        <div class="wrap">
+          <h2>Vous avez trouvé une erreur ?</h2>
+          <p>Corrections, questions et autres avis sont les bienvenus.
+          </p>
+          <div class="actions"><a href="mailto:thibaut.vandervelden@hotmail.com?subject=Comment%20fonctionne%20RPL" data-goatcounter-click="email-article">M’écrire</a><a href="https://github.com/thvdveld/thvdveld.github.io/issues/new?title=Comment%20fonctionne%20RPL">Ouvrir une issue sur GitHub</a></div>
+        </div>
+      </section>
+      <section class="ruled next">
+        <div class="wrap">
+          <div class="blog-head">
+            <h2>À lire ensuite</h2><a href="/fr/#blog">Tous les articles</a>
+          </div>
+          <ul class="posts">
+            <li class="yellow">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect x="1" y="5" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect x="58.95275590551181" y="5" width="101.30708661417323" height="60" rx="3"></rect>
+                <rect x="162.25984251968504" y="5" width="18.15748031496063" height="60" rx="3"></rect>
+                <rect class="light" x="182.41732283464566" y="5" width="136.58267716535434" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:1.00" x="1" y="85" width="55.95275590551181" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:0px;--grow:20.50" x="58.95275590551181" y="85" width="3.0393700787401574" height="60" rx="3"></rect>
+                <rect class="fit" style="--x:98px;--grow:1.14" x="63.99212598425197" y="85" width="15.637795275590552" height="60" rx="3"></rect>
+                <rect class="light fit" style="--x:101px;--grow:0.58" x="81.62992125984252" y="85" width="237.37007874015748" height="60" rx="3"></rect>
+              </svg>
+              <h3><a href="/fr/6lowpan/">Comment fonctionne 6LoWPAN</a></h3>
+              <p>Comment les paquets IPv6 tiennent dans les trames de ces petites radios.</p>
+            </li>
+            <li class="orange">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect class="long" style="--i:0;--x:186px;--y:0px" x="1" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:1;--x:159px;--y:0px" x="28" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:2;--x:159px;--y:0px" x="55" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:3;--x:132px;--y:0px" x="82" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:4;--x:132px;--y:0px" x="109" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:5;--x:240px;--y:-15px" x="1" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:6;--x:240px;--y:-15px" x="28" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:7;--x:213px;--y:-15px" x="55" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:8;--x:213px;--y:-15px" x="82" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:9;--x:186px;--y:-15px" x="109" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:10;--x:186px;--y:-15px" x="1" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:11;--x:159px;--y:-15px" x="28" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:12;--x:159px;--y:-15px" x="55" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:13;--x:159px;--y:-15px" x="82" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:14;--x:132px;--y:-15px" x="109" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:15;--x:267px;--y:-30px" x="1" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:16;--x:240px;--y:-30px" x="28" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:17;--x:240px;--y:-30px" x="55" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:18;--x:213px;--y:-30px" x="82" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:19;--x:78px;--y:-15px" x="109" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:20;--x:186px;--y:-30px" x="1" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:21;--x:186px;--y:-30px" x="28" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:22;--x:159px;--y:-30px" x="55" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:23;--x:159px;--y:-30px" x="82" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:24;--x:132px;--y:-30px" x="109" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:25;--x:267px;--y:-45px" x="1" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:26;--x:267px;--y:-45px" x="28" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:27;--x:240px;--y:-45px" x="55" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:28;--x:105px;--y:-30px" x="82" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:29;--x:78px;--y:-30px" x="109" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:30;--x:213px;--y:-45px" x="1" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:31;--x:186px;--y:-45px" x="28" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:32;--x:186px;--y:-45px" x="55" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:33;--x:159px;--y:-45px" x="82" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:34;--x:159px;--y:-45px" x="109" y="91" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:35;--x:267px;--y:-60px" x="1" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:36;--x:267px;--y:-60px" x="28" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:37;--x:240px;--y:-60px" x="55" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:38;--x:105px;--y:-45px" x="82" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:39;--x:105px;--y:-45px" x="109" y="106" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:40;--x:213px;--y:-60px" x="1" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:41;--x:213px;--y:-60px" x="28" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:42;--x:186px;--y:-60px" x="55" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:43;--x:186px;--y:-60px" x="82" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:44;--x:159px;--y:-60px" x="109" y="121" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:45;--x:294px;--y:-75px" x="1" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:46;--x:267px;--y:-75px" x="28" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:47;--x:132px;--y:-60px" x="55" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:48;--x:105px;--y:-60px" x="82" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="long" style="--i:49;--x:105px;--y:-60px" x="109" y="136" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="1" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="16" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="31" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="46" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="241" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="268" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="295" y="61" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="187" y="76" width="24" height="12" rx="2"></rect>
+                <rect class="short" x="214" y="76" width="24" height="12" rx="2"></rect>
+                <path d="M147 75h26m-9 -9l9 9l-9 9"></path>
+              </svg>
+              <h3><a href="/fr/6lowpan-ghc/">Comment fonctionne 6LoWPAN-GHC</a></h3>
+              <p>Les messages RPL prennent beaucoup de place dans une petite trame. GHC les raccourcit.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
     </main>
     <script src="/script.js"></script>
     <script>
@@ -857,6 +988,7 @@ La radio en dessous a perdu son parent. Elle entend encore une autre voisine à 
       } catch {}
     </script>
     <script data-goatcounter="https://thvdveld.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+    <script src="/sections.js"></script>
     <script src="/tips.js"></script>
     <script src="/steps.js"></script>
   </body>

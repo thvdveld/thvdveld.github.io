@@ -27,8 +27,8 @@ function showTip(part, x) {
       other.classList.toggle('on', other.dataset.part.split(' ').some(key => keys.includes(key)));
     }
     drawing.classList.add('active');
-    tipTitle.textContent = part.dataset.title;
-    tipText.textContent = part.dataset.tip;
+    tipTitle.replaceChildren(withValues(part.dataset.title));
+    tipText.replaceChildren(withValues(part.dataset.tip));
     tip.hidden = false;
   }
   // Above the part, or below it when there is no room. Always inside the window.
